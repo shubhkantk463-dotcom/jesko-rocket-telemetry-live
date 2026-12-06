@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04070f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rocket Sensor Link</title>
+<link rel="stylesheet" href="css/phone.css">
+<script src="js/vendor/peerjs.min.js"></script>
+</head>
+<body>
+<div class="pwrap">
+  <header class="phead">
+    <div class="ptitle">Rocket Sensor Link</div>
+    <div class="psub">Hold upright vertically for 90&deg;</div>
+    <div class="pstat" id="pStat"><span class="dot" id="pDot"></span><span id="pState">Ready</span></div>
+  </header>
+
+  <section class="pcard ballcard">
+    <canvas id="pBall" width="320" height="320"></canvas>
+    <div class="pangle">
+      <span class="lbl">Rocket Angle</span>
+      <b id="pAngle">90.0&deg;</b>
+      <i id="pHz">0 Hz - idle</i>
+    </div>
+  </section>
+
+  <button class="pbtn primary" id="btnEnable">Enable Accelerometer</button>
+
+  <section class="pgrid">
+    <div class="pt"><span>Accel X</span><b id="pAx">0.00</b></div>
+    <div class="pt"><span>Accel Y</span><b id="pAy">0.00</b></div>
+    <div class="pt"><span>Accel Z</span><b id="pAz">0.00</b></div>
+    <div class="pt"><span>Elev</span><b id="pElev">90.0&deg;</b></div>
+    <div class="pt"><span>Heading</span><b id="pHdg">000&deg;</b></div>
+    <div class="pt"><span>Tilt</span><b id="pBank">0.0&deg;</b></div>
+  </section>
+
+  <section class="prow">
+    <button class="pbtn" id="btnCal">Calibrate Upright</button>
+    <button class="pbtn" id="btnGrav">Reset True Gravity</button>
+  </section>
+  <section class="prow">
+    <button class="pbtn" id="btnInv">Invert Lean</button>
+    <button class="pbtn" id="btnFull">Fullscreen</button>
+  </section>
+
+  <section class="pcode">
+    <div class="pcoderow">
+      <span class="lbl">Pairing code</span>
+      <b id="pCode">----</b>
+    </div>
+    <div class="pcoderow">
+      <input id="codeInput" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="6" placeholder="ENTER CODE">
+      <button class="pbtn small" id="codeBtn">Pair</button>
+    </div>
+  </section>
+
+  <div class="pinfo" id="pInfo">Keep this page open while flying. Stand the phone upright for 90&deg; or tilt in any direction to steer the 3D rocket.</div>
+
+  <section class="plink">
+    <button class="pbtn go" id="btnLaunch">Launch</button>
+    <button class="pbtn" id="btnResetF">Reset</button>
+  </section>
+
+  <div class="pground" id="pGround">Ground station: -</div>
+</div>
+<script type="module" src="js/phone.js"></script>
+</body>
+</html>
