@@ -1,0 +1,13 @@
+{
+  "app": "JESKO Rocket Telemetry",
+  "kind": "vehicle-config",
+  "version": "1.1",
+  "vehicle": {
+    "name": "JESKO-II",
+    "dryMass": 120,
+    "propellantMass": 60,
+    "thrust": 3200,
+    "burnTime": 13.95,
+    "safeTiltLimit": 25
+  }
+}
