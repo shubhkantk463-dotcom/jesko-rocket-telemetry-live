@@ -110,6 +110,7 @@ function toast(msg) {
 
 /* ---------------- controls ---------------- */
 function doLaunch() {
+  actual.track = { t: [], alt: [], vel: [], thrust: [], mass: [] };
   if (sim.launch()) {
     chartAtt.reset(); chartAlt.reset(); chartG.reset(); chartSensor.reset();
     $('countdown').classList.add('show');
@@ -119,6 +120,7 @@ function doLaunch() {
   }
 }
 function resetFlight() {
+  actual.track = { t: [], alt: [], vel: [], thrust: [], mass: [] };
   sim.reset();
   $('countdown').classList.remove('show');
   chartAtt.reset(); chartAlt.reset(); chartG.reset(); chartSensor.reset();
@@ -270,9 +272,11 @@ function frame(now) {
   uiAcc += rawDt; chartAcc += rawDt; stateAcc += rawDt; recAcc += rawDt;
 
   if (uiAcc > 0.07) { uiAcc = 0; updateUI(); }
+  captureActualFlight();
   if (mcDrawer.classList.contains('open')) {
     updateMissionControl(sim, { state: app.linkState });
     chartTm.push(sim.elev); chartTm.draw();
+    refreshPredicted();
   }
   if (chartAcc > 0.1) {
     chartAcc = 0;
@@ -580,6 +584,205 @@ function updateMissionControl(sim, linkInfo) {
   setTextMc('tmRoll', sim.bank.toFixed(1) + '\u00b0');
   setTextMc('tmPitch', (90 - sim.elev).toFixed(1) + '\u00b0');
   setTextMc('tmYaw', String(Math.round(sim.heading)).padStart(3, '0') + '\u00b0');
+}
+
+/* ---------------- predicted flight (simulation CSV vs actual) ---------------- */
+import { parseCSV, detectColumns, buildTrack, compareTracks, DualChart } from './predicted.js';
+
+const predicted = {
+  track: { t: [], alt: [], vel: [], thrust: [], mass: [] },
+  source: '',
+  map: null
+};
+
+const actual = {
+  track: { t: [], alt: [], vel: [], thrust: [], mass: [] },
+  source: 'live flight'
+};
+
+const predChartAlt = new DualChart($('predAltChart'), {
+  label: 'ALTITUDE', unit: 'm', colorA: '#4fd8ff', colorB: '#ffb648',
+  nameA: 'Predicted', nameB: 'Recorded'
+});
+const predChartVel = new DualChart($('predVelChart'), {
+  label: 'VELOCITY', unit: 'm/s', colorA: '#4fd8ff', colorB: '#ffb648',
+  nameA: 'Predicted', nameB: 'Recorded'
+});
+
+const PRED_COLORS = { predicted: '#4fd8ff', actual: '#ffb648' };
+
+function predStatus(msg, kind) {
+  const el = $('predStatus');
+  el.textContent = msg;
+  el.className = 'pred-status' + (kind ? ' ' + kind : '');
+}
+
+function predColsHtml(det) {
+  const out = [];
+  for (const m of det.matched) {
+    out.push('<span class="pred-col">' + m.label + ' <b>' + m.header + '</b></span>');
+  }
+  for (const m of det.missing) {
+    out.push('<span class="pred-col miss">Missing: ' + m + '</span>');
+  }
+  for (const u of det.unknown) {
+    out.push('<span class="pred-col unk">ignored: ' + u + '</span>');
+  }
+  return out.join('');
+}
+
+/** load a CSV into a track slot; returns { ok, message, kind } */
+function loadTrackCsv(text, slot, label) {
+  const parsed = parseCSV(text);
+  if (parsed.error) {
+    return { ok: false, message: label + ': ' + parsed.error, kind: 'bad' };
+  }
+  if (!parsed.headers.length) {
+    return {
+      ok: false, kind: 'bad',
+      message: label + ': the file has no column names in the first row. Open it in a text editor, ' +
+               'check the top line has names like time, altitude, velocity, thrust, mass, then save and load it again.'
+    };
+  }
+  const det = detectColumns(parsed.headers);
+  if (det.missing.length) {
+    const names = det.missing.join(' and ');
+    return {
+      ok: false, kind: 'bad', det: det,
+      message: label + ': could not find a ' + names + ' column in this file. ' +
+               'Open the CSV in a text editor and make sure the first row contains column names ' +
+               'such as time, altitude, velocity, thrust and mass. Then save it and load it again.'
+    };
+  }
+  const track = buildTrack(parsed, det);
+  if (!track.t.length) {
+    return {
+      ok: false, kind: 'bad', det: det,
+      message: label + ': the columns were found but there are no usable rows. ' +
+               'Check that the rows under the column names contain numbers.'
+    };
+  }
+  if (slot === 'predicted') {
+    predicted.track = track;
+    predicted.source = label;
+    predicted.map = det;
+  } else {
+    actual.track = track;
+    actual.source = label;
+  }
+  return { ok: true, message: label + ' loaded - ' + track.t.length + ' rows.', kind: 'ok', det: det };
+}
+
+function readFile(file, slot, label, done) {
+  const reader = new FileReader();
+  reader.onload = function () {
+    const res = loadTrackCsv(String(reader.result), slot, label);
+    predStatus(res.message, res.kind);
+    if (res.det) $('predCols').innerHTML = predColsHtml(res.det);
+    done(res);
+  };
+  reader.onerror = function () {
+    predStatus(label + ': the file could not be read. Try saving it again and loading it once more.', 'bad');
+  };
+  reader.readAsText(file);
+}
+
+$('btnLoadPred').addEventListener('click', function () { $('filePred').click(); });
+$('btnLoadAct').addEventListener('click', function () { $('fileAct').click(); });
+
+$('filePred').addEventListener('change', function (e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  readFile(f, 'predicted', 'Simulation CSV', function () {
+    e.target.value = '';
+    refreshPredicted();
+  });
+});
+
+$('fileAct').addEventListener('change', function (e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  readFile(f, 'actual', 'Recorded flight CSV', function () {
+    e.target.value = '';
+    refreshPredicted();
+  });
+});
+
+$('btnClearPred').addEventListener('click', function () {
+  predicted.track = { t: [], alt: [], vel: [], thrust: [], mass: [] };
+  predicted.source = '';
+  predicted.map = null;
+  actual.track = { t: [], alt: [], vel: [], thrust: [], mass: [] };
+  actual.source = 'live flight';
+  $('predCols').innerHTML = '';
+  predStatus('Cleared. Load a simulation CSV to compare it with the flight.');
+  refreshPredicted();
+});
+
+function setCell(row, idx, text, cls) {
+  const td = row.children[idx];
+  if (!td) return;
+  td.textContent = text;
+  td.className = cls || '';
+}
+
+function fmtDiff(d) {
+  if (d === null || d === undefined) return '--';
+  const sign = d >= 0 ? '+' : '';
+  return sign + d.toFixed(1) + '%';
+}
+
+function diffClass(d) {
+  if (d === null || d === undefined) return '';
+  if (Math.abs(d) < 1) return 'flat';
+  return d > 0 ? 'up' : 'down';
+}
+
+function refreshPredicted() {
+  const p = predicted.track, a = actual.track;
+  predChartAlt.set(
+    { t: p.t, y: p.alt },
+    { t: a.t, y: a.alt }
+  );
+  predChartVel.set(
+    { t: p.t, y: p.vel.map(function (v) { return Math.abs(v); }) },
+    { t: a.t, y: a.vel.map(function (v) { return Math.abs(v); }) }
+  );
+  predChartAlt.draw();
+  predChartVel.draw();
+
+  const cmp = compareTracks(p, a);
+  const body = $('predTableBody');
+  if (!body) return;
+  const rows = body.querySelectorAll('tr');
+
+  const apoP = cmp.apogee.predicted, apoA = cmp.apogee.actual;
+  setCell(rows[0], 1, apoP === null ? '--' : apoP.toFixed(1) + ' m');
+  setCell(rows[0], 2, apoA === null ? '--' : apoA.toFixed(1) + ' m');
+  setCell(rows[0], 3, fmtDiff(cmp.apogee.diff), diffClass(cmp.apogee.diff));
+
+  const spdP = cmp.maxSpeed.predicted, spdA = cmp.maxSpeed.actual;
+  setCell(rows[1], 1, spdP === null ? '--' : spdP.toFixed(1) + ' m/s');
+  setCell(rows[1], 2, spdA === null ? '--' : spdA.toFixed(1) + ' m/s');
+  setCell(rows[1], 3, fmtDiff(cmp.maxSpeed.diff), diffClass(cmp.maxSpeed.diff));
+
+  const dP = cmp.predictedDuration, dA = cmp.actualDuration;
+  setCell(rows[2], 1, dP === null ? '--' : dP.toFixed(1) + ' s');
+  setCell(rows[2], 2, dA === null ? '--' : dA.toFixed(1) + ' s');
+  setCell(rows[2], 3, (dP && dA) ? (dA - dP >= 0 ? '+' : '') + (dA - dP).toFixed(1) + ' s' : '--');
+}
+
+/* the live flight is what the actual column compares against */
+function captureActualFlight() {
+  if (sim.phase !== 'flight' && sim.phase !== 'coast' && sim.phase !== 'apogee' && sim.phase !== 'descent') return;
+  const tr = actual.track;
+  const last = tr.t.length ? tr.t[tr.t.length - 1] : -1;
+  if (sim.time - last < 0.2) return;
+  tr.t.push(sim.time);
+  tr.alt.push(sim.altitude);
+  tr.vel.push(sim.vspeed);
+  tr.thrust.push(sim.thrustN);
+  tr.mass.push(sim.mass);
 }
 
 window.__jesko = { sim: sim, app: app, link: link, view: view };
