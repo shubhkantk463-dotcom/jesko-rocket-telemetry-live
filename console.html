@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04070f">
+<title>Mission Control - JESKO Flight Dynamics</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/console.css">
+</head>
+<body class="console-body">
+<div class="console-app">
+
+  <header class="console-top">
+    <div class="brand">
+      <div class="brand-mark">JS</div>
+      <div class="brand-text">
+        <h1>Mission Control</h1>
+        <p>JESKO FLIGHT DYNAMICS - CONTROL ROOM</p>
+      </div>
+    </div>
+    <div class="console-topstats">
+      <div class="chip"><span class="k">T+</span><span class="v" id="cClock">00:00.0</span></div>
+      <div class="chip"><span class="k">PHASE</span><span class="v accent" id="cPhase">STANDBY</span></div>
+      <div class="chip"><span class="k">VEHICLE</span><span class="v" id="cVehicle">JESKO-II</span></div>
+      <div class="chip"><span class="k">LINK</span><span class="v" id="cLink">LOCAL</span></div>
+      <div class="chip"><span class="k">SYNC</span><span class="v accent" id="cSync">LIVE</span></div>
+    </div>
+    <div class="console-nav">
+      <a class="mc-btn" href="index.html">Flight Dashboard</a>
+      <a class="mc-btn" href="console.html">Mission Control</a>
+      <a class="mc-btn" href="phone.html">Sensor Link</a>
+    </div>
+  </header>
+
+  <div class="console-cols">
+    <div class="console-col">
+      <section class="panel mc-panel">
+        <h2>Flight Summary <em id="cMet">MET T+ 00:00.0</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Altitude</span><b id="cAlt">0.0 m</b></div>
+          <div class="mc-mini"><span>Velocity</span><b id="cVel">0.0 m/s</b></div>
+          <div class="mc-mini"><span>Vert Speed</span><b id="cVs">0.0 m/s</b></div>
+          <div class="mc-mini"><span>G-Load</span><b id="cG">1.00 g</b></div>
+          <div class="mc-mini"><span>Dynamic Q</span><b id="cQ">0 Pa</b></div>
+          <div class="mc-mini"><span>Propellant</span><b id="cFuel">100 %</b></div>
+          <div class="mc-mini"><span>Roll</span><b id="cRoll">0.0&deg;</b></div>
+          <div class="mc-mini"><span>Pitch</span><b id="cPitch">0.0&deg;</b></div>
+          <div class="mc-mini"><span>Heading</span><b id="cHdg">000&deg;</b></div>
+          <div class="mc-mini"><span>Mass</span><b id="cMass">180 kg</b></div>
+          <div class="mc-mini"><span>Thrust</span><b id="cThrust">0 N</b></div>
+          <div class="mc-mini"><span>Tilt</span><b id="cTilt">0.0&deg;</b></div>
+        </div>
+        <canvas id="cChartAlt" class="mc-chart" width="620" height="150"></canvas>
+        <span class="mc-cap">Altitude history</span>
+        <canvas id="cChartVel" class="mc-chart" width="620" height="150"></canvas>
+        <span class="mc-cap">Velocity history</span>
+        <div class="console-actions">
+          <button class="btn primary" id="cLaunch">Launch</button>
+          <button class="btn" id="cReset">Reset</button>
+        </div>
+      </section>
+      <section class="panel mc-panel">
+        <h2>Vehicle Config <em id="cVehicleName">JESKO-II</em></h2>
+        <div class="vc-grid">
+          <label class="vc-field vc-wide"><span>Vehicle Name</span>
+            <input type="text" id="cCfgName" maxlength="40"></label>
+          <label class="vc-field"><span>Dry Mass (kg)</span>
+            <input type="number" id="cCfgDry" min="0.1" max="5000" step="0.1"></label>
+          <label class="vc-field"><span>Propellant (kg)</span>
+            <input type="number" id="cCfgProp" min="0.05" max="5000" step="0.05"></label>
+          <label class="vc-field"><span>Thrust (N)</span>
+            <input type="number" id="cCfgThrust" min="1" max="200000" step="10"></label>
+          <label class="vc-field"><span>Burn Time (s)</span>
+            <input type="number" id="cCfgBurn" min="0.1" max="900" step="0.1"></label>
+          <label class="vc-field"><span>Safe Tilt (deg)</span>
+            <input type="number" id="cCfgTilt" min="1" max="89" step="1"></label>
+        </div>
+        <div class="vc-derived" id="cCfgDerived"></div>
+        <div class="btn-row vc-btns">
+          <button class="btn primary" id="cCfgApply">Apply</button>
+          <button class="btn" id="cCfgSave">Save</button>
+          <button class="btn" id="cCfgLoad">Load</button>
+        </div>
+        <div class="btn-row vc-btns">
+          <button class="btn small" id="cCfgExport">Export JSON</button>
+          <button class="btn small" id="cCfgImport">Import JSON</button>
+          <input type="file" id="cCfgFile" accept="application/json,.json" hidden>
+        </div>
+        <div class="vc-status" id="cCfgStatus">Changes here reach every open page instantly.</div>
+      </section>
+    </div>
+    <div class="console-col console-wide">
+
+      <section class="panel mc-panel">
+        <h2>Trajectory &amp; Orbit <em>live path vs planned</em></h2>
+        <canvas id="trajMap" class="mc-map"></canvas>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Apogee</span><b id="orbApo">0 m</b></div>
+          <div class="mc-mini"><span>Perigee</span><b id="orbPeri">-</b></div>
+          <div class="mc-mini"><span>Inclination</span><b id="orbInc">0.00&deg;</b></div>
+          <div class="mc-mini"><span>Period</span><b id="orbPeriod">--</b></div>
+          <div class="mc-mini"><span>Trajectory</span><b id="orbType">SUBORBITAL</b></div>
+          <div class="mc-mini"><span>Eccentricity</span><b id="orbEcc">0.0000</b></div>
+          <div class="mc-mini"><span>Downrange</span><b id="orbDown">0 m</b></div>
+          <div class="mc-mini"><span>Velocity</span><b id="orbVel">0.0 m/s</b></div>
+          <div class="mc-mini"><span>Inc Vel</span><b id="orbIncV">0.00&deg;</b></div>
+        </div>
+      </section>
+
+      <section class="panel mc-panel">
+        <h2>Telemetry <em id="mcMet">MET T+ 00:00.0</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Altitude</span><b id="tmAlt">0.0 m</b></div>
+          <div class="mc-mini"><span>Velocity</span><b id="tmVel">0.0 m/s</b></div>
+          <div class="mc-mini"><span>Vert Speed</span><b id="tmVs">0.0 m/s</b></div>
+          <div class="mc-mini"><span>G-Load</span><b id="tmG">1.00 g</b></div>
+          <div class="mc-mini"><span>Dynamic Q</span><b id="tmQ">0 Pa</b></div>
+          <div class="mc-mini"><span>Propellant</span><b id="tmFuel">100 %</b></div>
+          <div class="mc-mini"><span>Roll</span><b id="tmRoll">0.0&deg;</b></div>
+          <div class="mc-mini"><span>Pitch</span><b id="tmPitch">0.0&deg;</b></div>
+          <div class="mc-mini"><span>Yaw / Hdg</span><b id="tmYaw">000&deg;</b></div>
+        </div>
+        <canvas id="tmChart" class="mc-chart" width="520" height="110"></canvas>
+        <span class="mc-cap">Attitude &amp; altitude history</span>
+      </section>
+
+      <section class="panel mc-panel">
+        <h2>Propulsion <em id="mcVehicle">JESKO-II</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Fuel Level</span><b id="prFuel">0 %</b></div>
+          <div class="mc-mini"><span>Oxidizer</span><b id="prOx">0 %</b></div>
+          <div class="mc-mini"><span>Tank Pressure</span><b id="prTankP">0 bar</b></div>
+          <div class="mc-mini"><span>Chamber Press.</span><b id="prChamberP">0 bar</b></div>
+          <div class="mc-mini"><span>Thrust</span><b id="prThrust">0 N</b></div>
+          <div class="mc-mini"><span>Specific Impulse</span><b id="prIsp">0 s</b></div>
+          <div class="mc-mini"><span>Chamber Temp</span><b id="prTemp">292 K</b></div>
+          <div class="mc-mini"><span>Engine</span><b id="prEngine" class="val">OFF</b></div>
+          <div class="mc-mini"><span>Stage</span><b id="prStage">S1 ARMED</b></div>
+          <div class="mc-mini"><span>Fairing</span><b id="prFairing">ATTACHED</b></div>
+        </div>
+        <div class="mc-bars">
+          <div class="mc-bar-row"><span>Fuel</span><div class="bar"><i id="prFuelBar" style="width:100%"></i></div></div>
+          <div class="mc-bar-row"><span>Ox</span><div class="bar"><i id="prOxBar" style="width:100%"></i></div></div>
+        </div>
+      </section>
+
+      <section class="panel mc-panel">
+        <h2>Power &amp; Thermal <em>battery + solar</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Bus Voltage</span><b id="pwVolt">0 V</b></div>
+          <div class="mc-mini"><span>Bus Current</span><b id="pwAmp">0 A</b></div>
+          <div class="mc-mini"><span>State of Charge</span><b id="pwSoc">0 %</b></div>
+          <div class="mc-mini"><span>Solar Output</span><b id="pwSolar">0 kW</b></div>
+          <div class="mc-mini"><span>Array</span><b id="pwArray">STOWED</b></div>
+          <div class="mc-mini"><span>Chamber Temp</span><b id="thChamber">292 K</b></div>
+          <div class="mc-mini"><span>Engine Temp</span><b id="thEngine">292 K</b></div>
+          <div class="mc-mini"><span>Avionics Temp</span><b id="thAvionics">302 K</b></div>
+          <div class="mc-mini"><span>Tank Temp</span><b id="thTank">289 K</b></div>
+          <div class="mc-mini"><span>Battery Temp</span><b id="thBatt">300 K</b></div>
+        </div>
+        <div class="mc-bars">
+          <div class="mc-bar-row"><span>SOC</span><div class="bar"><i id="pwSocBar" style="width:100%"></i></div></div>
+          <div class="mc-bar-row"><span>Engine</span><div class="bar"><i id="thEngineBar" style="width:0%"></i></div></div>
+          <div class="mc-bar-row"><span>Avionics</span><div class="bar"><i id="thAvionicsBar" style="width:0%"></i></div></div>
+        </div>
+      </section>
+
+      <section class="panel mc-panel">
+        <h2>Communication <em>ground station link</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Signal (RSSI)</span><b id="cmRssi">0 dBm</b></div>
+          <div class="mc-mini"><span>Station</span><b id="cmStation">ISTRAC</b></div>
+          <div class="mc-mini"><span>Mode</span><b id="cmMode">S-BAND</b></div>
+          <div class="mc-mini"><span>Link</span><b id="cmLock">NO LOCK</b></div>
+          <div class="mc-mini"><span>Downlink</span><b id="cmDown">0 kbps</b></div>
+          <div class="mc-mini"><span>Uplink</span><b id="cmUp">0 kbps</b></div>
+          <div class="mc-mini"><span>Packet Error</span><b id="cmErr">0 %</b></div>
+        </div>
+        <div class="mc-bars"><div class="mc-bar-row"><span>Signal</span><div class="bar"><i id="cmSigBar" style="width:0%"></i></div></div></div>
+        <ul class="mc-list" id="cmdLog"><li class="cmd-empty">NO COMMANDS SENT</li></ul>
+        <span class="mc-cap">Command history</span>
+      </section>
+
+      <section class="panel mc-panel">
+        <h2>Navigation &amp; Guidance <em>GPS / NavIC / star tracker</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Latitude</span><b id="nvLat">0&deg;</b></div>
+          <div class="mc-mini"><span>Longitude</span><b id="nvLon">0&deg;</b></div>
+          <div class="mc-mini"><span>Altitude</span><b id="nvAlt">0 m</b></div>
+          <div class="mc-mini"><span>Satellites</span><b id="nvSats">0 sats</b></div>
+          <div class="mc-mini"><span>Fix</span><b id="nvFix">GPS FIX</b></div>
+          <div class="mc-mini"><span>Star Tracker</span><b id="nvStar">SEARCH</b></div>
+          <div class="mc-mini"><span>Guidance Cmd</span><b id="nvCmd">STANDBY</b></div>
+        </div>
+      </section>
+
+      <section class="panel mc-panel">
+        <h2>Weather <em>launch decision</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Wind</span><b id="wxWind" class="val">0 m/s</b></div>
+          <div class="mc-mini"><span>Gust</span><b id="wxGust">0 m/s</b></div>
+          <div class="mc-mini"><span>Cloud Cover</span><b id="wxCloud">0 %</b></div>
+          <div class="mc-mini"><span>Humidity</span><b id="wxHum">0 %</b></div>
+          <div class="mc-mini"><span>Lightning</span><b id="wxBolt" class="val">0 %</b></div>
+          <div class="mc-mini"><span>Temperature</span><b id="wxTemp">0 &deg;C</b></div>
+          <div class="mc-mini"><span>Pressure</span><b id="wxPres">0 hPa</b></div>
+          <div class="mc-mini"><span>Visibility</span><b id="wxVis">0 km</b></div>
+        </div>
+      </section>
+
+      <section class="panel mc-panel">
+        <h2>Range Safety <em>destruct armed</em></h2>
+        <div class="mc-mini-grid">
+          <div class="mc-mini"><span>Flight Path</span><b id="rsState" class="val ok">SAFE</b></div>
+          <div class="mc-mini"><span>Downrange Dev</span><b id="rsDev">0.00 km</b></div>
+          <div class="mc-mini"><span>Azimuth Dev</span><b id="rsAz">0.0&deg;</b></div>
+          <div class="mc-mini"><span>Destruct System</span><b id="rsArm" class="val ok">SAFE</b></div>
+        </div>
+      </section>
+
+      <section class="panel mc-panel mc-wide">
+        <h2>Events &amp; Status <em>GO / NO-GO</em> <span id="masterGo" class="chip chip-go">GO</span></h2>
+        <div class="mc-split">
+          <div>
+            <span class="mc-cap">Launch checklist</span>
+            <ul class="mc-list ck" id="checklist"></ul>
+          </div>
+          <div>
+            <span class="mc-cap">Active alarms</span>
+            <ul class="mc-list alarms" id="alarmList"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel mc-panel mc-wide" id="predPanel">
+        <h2>Predicted Flight <em>simulation CSV vs actual flight</em></h2>
+        <div class="mc-btnrow">
+          <button class="btn small" id="btnLoadPred">Load Simulation CSV</button>
+          <button class="btn small" id="btnLoadAct">Load Recorded Flight CSV</button>
+          <button class="btn small" id="btnClearPred">Clear</button>
+          <input type="file" id="filePred" accept=".csv,text/csv" hidden>
+          <input type="file" id="fileAct" accept=".csv,text/csv" hidden>
+        </div>
+        <div class="pred-status" id="predStatus">No simulation loaded yet. Export a CSV from OpenRocket and load it here.</div>
+        <div class="pred-cols" id="predCols"></div>
+        <div class="mc-split">
+          <div>
+            <span class="mc-cap">Altitude - predicted vs recorded</span>
+            <canvas id="predAltChart" class="mc-chart pred-chart" width="620" height="170"></canvas>
+          </div>
+          <div>
+            <span class="mc-cap">Velocity - predicted vs recorded</span>
+            <canvas id="predVelChart" class="mc-chart pred-chart" width="620" height="170"></canvas>
+          </div>
+        </div>
+        <span class="mc-cap">Predicted vs actual</span>
+        <table class="pred-table">
+          <thead>
+            <tr><th>Parameter</th><th>Predicted</th><th>Actual</th><th>Difference</th></tr>
+          </thead>
+          <tbody id="predTableBody">
+            <tr><td>Apogee</td><td>--</td><td>--</td><td>--</td></tr>
+            <tr><td>Max speed</td><td>--</td><td>--</td><td>--</td></tr>
+            <tr><td>Flight duration</td><td>--</td><td>--</td><td>--</td></tr>
+          </tbody>
+        </table>
+        <span class="mc-cap">Simpler words: "Predicted" is what the simulation file says should happen, "Actual" is what really happened in this ground station.</span>
+      </section>
+      <section class="panel mc-panel mc-wide">
+        <h2>Ground Segment &amp; Teams <em>who is behind each panel</em></h2>
+        <div class="mc-split">
+          <div>
+            <span class="mc-cap">Hardware behind the wall</span>
+            <ul class="mc-list story">
+              <li><b>Ground stations / antennas</b> - NASA Deep Space Network (DSN) 70 m dishes, ISRO ISTRAC network (Bangalore), ISDN Deep Space Network at Byalalu (Nellore). S/X-band dishes hand the signal to the control room.</li>
+              <li><b>Telemetry receivers &amp; decoders</b> - locked S-band receivers turn the raw carrier into PCM frames, then the frame sync unit strips CCSDS headers into packets.</li>
+              <li><b>Servers &amp; databases</b> - time-code server, telemetry front-end, packet store, historian DB; every parameter is written at full rate for the archive.</li>
+              <li><b>Redundant networks</b> - dual-path fibre + leased line to the backup station, plus the redundant server pair (A/B) so no single failure loses the link.</li>
+              <li><b>Video wall</b> - the big screens in front of the room showing the same OpenMCT-style pages the consoles show.</li>
+              <li><b>Operator consoles</b> - one workstation per subsystem, all sharing the same wall clock and the same data stream.</li>
+              <li><b>Voice comms</b> - launch team intercom loops (FLIGHT, BOOSTER, RANGE, TELEMETRY, SUPPORT) for push-to-talk channels.</li>
+            </ul>
+          </div>
+          <div>
+            <span class="mc-cap">Software stack</span>
+            <ul class="mc-list story">
+              <li><b>Telemetry processing</b> - raw downlink to engineering units, de-commutated and time-tagged per packet.</li>
+              <li><b>Visualization</b> - OpenMCT-style plugin pages: plots, scrolled tables, and the 3D attitude/trajectory view.</li>
+              <li><b>Trajectory software</b> - state-vector propagation, apogee/perigee prediction and manoeuvre planning (FIDO's tool).</li>
+              <li><b>Alarm &amp; limit checking</b> - red/yellow limits per channel, evaluated in real time, latched until acknowledged.</li>
+              <li><b>Data archive</b> - every raw packet kept for post-flight analysis and replay.</li>
+            </ul>
+            <span class="mc-cap">Team roles on console</span>
+            <ul class="mc-list story">
+              <li><b>Flight Director (FLIGHT)</b> - final go/no-go authority, runs the countdown and the go/no-go polls.</li>
+              <li><b>CAPCOM</b> - talks to the crew / vehicle via voice, relays commands to the ground link.</li>
+              <li><b>FIDO</b> - flight dynamics officer, owns trajectory, targets and the abort call.</li>
+              <li><b>GNC</b> - guidance, navigation and control, watches attitude, guidance commands and the star tracker.</li>
+              <li><b>EECOM</b> - electrical, energy and avionics: power bus, batteries, thermal and health of the electronics.</li>
+              <li><b>PROP</b> - propulsion: tank pressures, chamber pressure, engine health.</li>
+              <li><b>Range Safety</b> - safe-zone corridor, destruct arming and the range safety officer decision.</li>
+              <li><b>Mission Director</b> - overall mission authority, mirrors the NASA role in ISRO missions.</li>
+            </ul>
+          </div>
+        </div>
+        <span class="mc-cap">Signal chain: sensors &rarr; onboard computer &rarr; transmitter &rarr; ground antenna &rarr; decoder &rarr; server &rarr; dashboard &rarr; engineers</span>
+      </section>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/console.js"></script>
+</body>
+</html>
