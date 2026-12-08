@@ -4,6 +4,7 @@ import { FlightSim, METERS_PER_UNIT } from './sim.js';
 import { Link } from './link.js';
 import { drawADI, Chart, makeQR } from './hud.js';
 import { VehicleConfig, DEFAULT_CONFIG, PRESETS } from './config.js';
+import { store, KEYS } from './shared.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -221,6 +222,76 @@ function syntheticSensor(t) {
   return { t: 'sensor', elev: elev, azim: azim, roll: roll, g: [0, -9.81, 0], src: 'Simulated', beta: elev, gamma: azim };
 }
 
+/* ---------------- publish flight state to the other pages ---------------- */
+let pathAcc = 0;
+let trackAcc = 0;
+
+function publishFlightState() {
+  const st = {
+    t: sim.time,
+    phase: sim.phase,
+    alt: sim.altitude,
+    vel: sim.speed,
+    vs: sim.vspeed,
+    elev: sim.elev,
+    bank: sim.bank,
+    hdg: sim.heading,
+    yawRate: sim.yawRate,
+    g: sim.gLoad,
+    q: sim.q,
+    fuelPct: sim.fuelPct,
+    thrust: sim.thrustN,
+    mass: sim.mass,
+    downrange: sim.downrange,
+    apogee: sim.apogee,
+    maxAlt: sim.maxAlt,
+    tilt: sim.tilt,
+    tiltAlarm: sim.tiltAlarm,
+    px: sim.pos.x, py: sim.pos.y, pz: sim.pos.z,
+    vx: sim.vel.x, vy: sim.vel.y, vz: sim.vel.z,
+    link: app.linkState,
+    hz: app.sensorHz,
+    vehicle: sim.vehicleName
+  };
+  // fast path: broadcast only, no localStorage write
+  store.set(KEYS.flight, st, { persist: false });
+
+  pathAcc += 0.016;
+  if (pathAcc > 0.25) {
+    pathAcc = 0;
+    store.set(KEYS.path, { pts: sim.path.slice(-3000) }, { persist: false });
+  }
+
+  trackAcc += 0.016;
+  if (trackAcc > 0.5) {
+    trackAcc = 0;
+    const tr = actual.track;
+    store.set(KEYS.track, {
+      t: tr.t.slice(),
+      alt: tr.alt.slice(),
+      vel: tr.vel.slice(),
+      thrust: tr.thrust.slice(),
+      mass: tr.mass.slice()
+    }, { persist: false });
+  }
+}
+
+/* commands sent from the mission control page */
+store.subscribe(KEYS.command, function (cmd) {
+  if (!cmd || !cmd.action) return;
+  if (cmd.action === 'launch') doLaunch();
+  else if (cmd.action === 'reset') resetFlight();
+  else if (cmd.action === 'calUpright') $('btnCalUpright').click();
+  else if (cmd.action === 'resetGrav') $('btnResetGrav').click();
+});
+
+/* a vehicle config changed on another page - apply it here */
+VehicleConfig.onChange(function (cfg) {
+  if (!cfg) return;
+  vcApplyConfig(cfg.raw, { silent: true });
+  logEvent({ t: sim.time, text: 'Vehicle config synced from another page - ' + cfg.name, kind: 'info' });
+});
+
 /* ---------------- main loop ---------------- */
 let last = performance.now();
 let uiAcc = 0, chartAcc = 0, stateAcc = 0, recAcc = 0;
@@ -269,16 +340,12 @@ function frame(now) {
     audio.g.gain.value += (target - audio.g.gain.value) * 0.08;
   }
 
+  publishFlightState();
+
   uiAcc += rawDt; chartAcc += rawDt; stateAcc += rawDt; recAcc += rawDt;
 
   if (uiAcc > 0.07) { uiAcc = 0; updateUI(); }
-  captureActualFlight();
-  if (mcDrawer.classList.contains('open')) {
-    updateMissionControl(sim, { state: app.linkState });
-    chartTm.push(sim.elev); chartTm.draw();
-    refreshPredicted();
-  }
-  if (chartAcc > 0.1) {
+  captureActualFlight();  if (chartAcc > 0.1) {
     chartAcc = 0;
     chartAtt.push(sim.elev); chartAtt.draw();
     chartAlt.push(sim.altitude); chartAlt.draw();
@@ -436,11 +503,6 @@ function vcApplyConfig(raw, opts) {
   const o = opts || {};
   vehicle.set(raw);
   sim.setConfig(vehicle.raw);
-  systems.cfg.thrust = vehicle.thrust;
-  systems.cfg.dryMass = vehicle.dryMass;
-  systems.cfg.propellantMass = vehicle.propellantMass;
-  systems.cfg.burnTime = vehicle.burnTime;
-  systems.cfg.safeTiltLimit = vehicle.safeTiltLimit;
   const airborne = sim.phase === 'flight' || sim.phase === 'coast' ||
                    sim.phase === 'apogee' || sim.phase === 'descent';
   if (!airborne) sim.reset();
@@ -529,251 +591,9 @@ $('vcPreset').addEventListener('change', function () {
   this.value = '';
 });
 
-/* ---------------- mission control panels ---------------- */
-import { Systems } from './systems.js';
-import { Panels } from './panels.js';
-
-const systems = new Systems({
-  thrust: vehicle.thrust,
-  dryMass: vehicle.dryMass,
-  propellantMass: vehicle.propellantMass,
-  burnTime: vehicle.burnTime,
-  safeTiltLimit: vehicle.safeTiltLimit
-});
-const panels = new Panels(systems);
-
-const mcDrawer = $('mcDrawer');
-const mcBtn = $('mcToggle');
-function setMcOpen(open) {
-  mcDrawer.classList.toggle('open', open);
-  document.querySelector('.grid').classList.toggle('mc-open', open);
-  mcBtn.classList.toggle('on', open);
-  mcBtn.textContent = open ? 'Console Open' : 'Mission Control';
-  if (open) setTimeout(function () { panels.resizeMap(); }, 60);
-}
-$('mcClose').addEventListener('click', function () { setMcOpen(false); });
-mcBtn.addEventListener('click', function () {
-  setMcOpen(!mcDrawer.classList.contains('open'));
-});
-
-const chartTm = new Chart($('tmChart'), { color: '#4fd8ff', fill: 'rgba(79,216,255,0.12)', min: 0, max: 180, label: 'deg' });
-
-function setTextMc(id, value) {
-  const el = $(id);
-  if (!el) return;
-  const t = String(value);
-  if (el.textContent !== t) el.textContent = t;
-}
-
-function updateMissionControl(sim, linkInfo) {
-  systems.update(0.1, sim, linkInfo);
-  panels.update(sim, linkInfo);
-
-  const t = sim.time;
-  const mm = String(Math.floor(t / 60)).padStart(2, '0');
-  const ss = (t % 60).toFixed(1).padStart(4, '0');
-  setTextMc('mcMet', 'MET T+ ' + mm + ':' + ss);
-  setTextMc('mcVehicle', sim.vehicleName);
-
-  setTextMc('tmAlt', sim.altitude.toFixed(1) + ' m');
-  setTextMc('tmVel', sim.speed.toFixed(1) + ' m/s');
-  setTextMc('tmVs', sim.vspeed.toFixed(1) + ' m/s');
-  setTextMc('tmG', sim.gLoad.toFixed(2) + ' g');
-  setTextMc('tmQ', Math.round(sim.q) + ' Pa');
-  setTextMc('tmFuel', Math.round(sim.fuelPct * 100) + ' %');
-  setTextMc('tmRoll', sim.bank.toFixed(1) + '\u00b0');
-  setTextMc('tmPitch', (90 - sim.elev).toFixed(1) + '\u00b0');
-  setTextMc('tmYaw', String(Math.round(sim.heading)).padStart(3, '0') + '\u00b0');
-}
-
-/* ---------------- predicted flight (simulation CSV vs actual) ---------------- */
-import { parseCSV, detectColumns, buildTrack, compareTracks, DualChart } from './predicted.js';
-
-const predicted = {
-  track: { t: [], alt: [], vel: [], thrust: [], mass: [] },
-  source: '',
-  map: null
-};
-
-const actual = {
-  track: { t: [], alt: [], vel: [], thrust: [], mass: [] },
-  source: 'live flight'
-};
-
-const predChartAlt = new DualChart($('predAltChart'), {
-  label: 'ALTITUDE', unit: 'm', colorA: '#4fd8ff', colorB: '#ffb648',
-  nameA: 'Predicted', nameB: 'Recorded'
-});
-const predChartVel = new DualChart($('predVelChart'), {
-  label: 'VELOCITY', unit: 'm/s', colorA: '#4fd8ff', colorB: '#ffb648',
-  nameA: 'Predicted', nameB: 'Recorded'
-});
-
-const PRED_COLORS = { predicted: '#4fd8ff', actual: '#ffb648' };
-
-function predStatus(msg, kind) {
-  const el = $('predStatus');
-  el.textContent = msg;
-  el.className = 'pred-status' + (kind ? ' ' + kind : '');
-}
-
-function predColsHtml(det) {
-  const out = [];
-  for (const m of det.matched) {
-    out.push('<span class="pred-col">' + m.label + ' <b>' + m.header + '</b></span>');
-  }
-  for (const m of det.missing) {
-    out.push('<span class="pred-col miss">Missing: ' + m + '</span>');
-  }
-  for (const u of det.unknown) {
-    out.push('<span class="pred-col unk">ignored: ' + u + '</span>');
-  }
-  return out.join('');
-}
-
-/** load a CSV into a track slot; returns { ok, message, kind } */
-function loadTrackCsv(text, slot, label) {
-  const parsed = parseCSV(text);
-  if (parsed.error) {
-    return { ok: false, message: label + ': ' + parsed.error, kind: 'bad' };
-  }
-  if (!parsed.headers.length) {
-    return {
-      ok: false, kind: 'bad',
-      message: label + ': the file has no column names in the first row. Open it in a text editor, ' +
-               'check the top line has names like time, altitude, velocity, thrust, mass, then save and load it again.'
-    };
-  }
-  const det = detectColumns(parsed.headers);
-  if (det.missing.length) {
-    const names = det.missing.join(' and ');
-    const article = /^[aeiou]/i.test(names) ? 'an' : 'a';
-    return {
-      ok: false, kind: 'bad', det: det,
-      message: label + ': could not find ' + article + ' ' + names + ' column in this file. ' +
-               'Open the CSV in a text editor and make sure the first row contains column names ' +
-               'such as time, altitude, velocity, thrust and mass. Then save it and load it again.'
-    };
-  }
-  const track = buildTrack(parsed, det);
-  if (!track.t.length) {
-    return {
-      ok: false, kind: 'bad', det: det,
-      message: label + ': the columns were found but there are no usable rows. ' +
-               'Check that the rows under the column names contain numbers.'
-    };
-  }
-  if (slot === 'predicted') {
-    predicted.track = track;
-    predicted.source = label;
-    predicted.map = det;
-  } else {
-    actual.track = track;
-    actual.source = label;
-  }
-  return { ok: true, message: label + ' loaded - ' + track.t.length + ' rows.', kind: 'ok', det: det };
-}
-
-function readFile(file, slot, label, done) {
-  const reader = new FileReader();
-  reader.onload = function () {
-    const res = loadTrackCsv(String(reader.result), slot, label);
-    predStatus(res.message, res.kind);
-    if (res.det) $('predCols').innerHTML = predColsHtml(res.det);
-    done(res);
-  };
-  reader.onerror = function () {
-    predStatus(label + ': the file could not be read. Try saving it again and loading it once more.', 'bad');
-  };
-  reader.readAsText(file);
-}
-
-$('btnLoadPred').addEventListener('click', function () { $('filePred').click(); });
-$('btnLoadAct').addEventListener('click', function () { $('fileAct').click(); });
-
-$('filePred').addEventListener('change', function (e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  readFile(f, 'predicted', 'Simulation CSV', function () {
-    e.target.value = '';
-    refreshPredicted();
-  });
-});
-
-$('fileAct').addEventListener('change', function (e) {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  readFile(f, 'actual', 'Recorded flight CSV', function () {
-    e.target.value = '';
-    refreshPredicted();
-  });
-});
-
-$('btnClearPred').addEventListener('click', function () {
-  predicted.track = { t: [], alt: [], vel: [], thrust: [], mass: [] };
-  predicted.source = '';
-  predicted.map = null;
-  actual.track = { t: [], alt: [], vel: [], thrust: [], mass: [] };
-  actual.source = 'live flight';
-  $('predCols').innerHTML = '';
-  predStatus('Cleared. Load a simulation CSV to compare it with the flight.');
-  refreshPredicted();
-});
-
-function setCell(row, idx, text, cls) {
-  const td = row.children[idx];
-  if (!td) return;
-  td.textContent = text;
-  td.className = cls || '';
-}
-
-function fmtDiff(d) {
-  if (d === null || d === undefined) return '--';
-  const sign = d >= 0 ? '+' : '';
-  return sign + d.toFixed(1) + '%';
-}
-
-function diffClass(d) {
-  if (d === null || d === undefined) return '';
-  if (Math.abs(d) < 1) return 'flat';
-  return d > 0 ? 'up' : 'down';
-}
-
-function refreshPredicted() {
-  const p = predicted.track, a = actual.track;
-  predChartAlt.set(
-    { t: p.t, y: p.alt },
-    { t: a.t, y: a.alt }
-  );
-  predChartVel.set(
-    { t: p.t, y: p.vel.map(function (v) { return Math.abs(v); }) },
-    { t: a.t, y: a.vel.map(function (v) { return Math.abs(v); }) }
-  );
-  predChartAlt.draw();
-  predChartVel.draw();
-
-  const cmp = compareTracks(p, a);
-  const body = $('predTableBody');
-  if (!body) return;
-  const rows = body.querySelectorAll('tr');
-
-  const apoP = cmp.apogee.predicted, apoA = cmp.apogee.actual;
-  setCell(rows[0], 1, apoP === null ? '--' : apoP.toFixed(1) + ' m');
-  setCell(rows[0], 2, apoA === null ? '--' : apoA.toFixed(1) + ' m');
-  setCell(rows[0], 3, fmtDiff(cmp.apogee.diff), diffClass(cmp.apogee.diff));
-
-  const spdP = cmp.maxSpeed.predicted, spdA = cmp.maxSpeed.actual;
-  setCell(rows[1], 1, spdP === null ? '--' : spdP.toFixed(1) + ' m/s');
-  setCell(rows[1], 2, spdA === null ? '--' : spdA.toFixed(1) + ' m/s');
-  setCell(rows[1], 3, fmtDiff(cmp.maxSpeed.diff), diffClass(cmp.maxSpeed.diff));
-
-  const dP = cmp.predictedDuration, dA = cmp.actualDuration;
-  setCell(rows[2], 1, dP === null ? '--' : dP.toFixed(1) + ' s');
-  setCell(rows[2], 2, dA === null ? '--' : dA.toFixed(1) + ' s');
-  setCell(rows[2], 3, (dP && dA) ? (dA - dP >= 0 ? '+' : '') + (dA - dP).toFixed(1) + ' s' : '--');
-}
-
 /* the live flight is what the actual column compares against */
+const actual = { track: { t: [], alt: [], vel: [], thrust: [], mass: [] } };
+
 function captureActualFlight() {
   if (sim.phase !== 'flight' && sim.phase !== 'coast' && sim.phase !== 'apogee' && sim.phase !== 'descent') return;
   const tr = actual.track;
