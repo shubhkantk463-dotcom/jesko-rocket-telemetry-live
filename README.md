@@ -155,3 +155,27 @@ dashboard column (the normal 3-column view is untouched): trajectory/orbit map,
 telemetry, propulsion, power, thermal, communication, navigation & guidance,
 weather, range safety, GO/NO-GO checklist with alarms and command history, plus the
 ground-segment hardware, software stack and the team roles behind every panel.
+
+## Predicted Flight (simulation CSV vs actual)
+
+The **Predicted Flight** panel in the Mission Control console compares a simulation
+file with the flight that really happened.
+
+* **Load Simulation CSV** - take the CSV that OpenRocket exports (File > Export Simulation
+  Data) and load it here. **Load Recorded Flight CSV** does the same for a flight CSV
+  recorded by this ground station.
+* **Column names are worked out automatically.** The header row may carry units
+  ("Altitude (m)"), underscores ("alt_m") or any word order. The panel shows which
+  column was picked for time, altitude, velocity, thrust and mass, and which columns
+  it ignored.
+* **If a column cannot be found**, the panel says exactly which one is missing and
+  what to do about it - for example: *"could not find an Altitude column in this file.
+  Open the CSV in a text editor and make sure the first row contains column names such
+  as time, altitude, velocity, thrust and mass."* No silent failures.
+* **Two graphs** - altitude and velocity, with the predicted track in cyan and the
+  recorded flight in orange, on the same axes.
+* **The numbers below** - predicted vs actual apogee, max speed and flight duration,
+  each with the difference in percent.
+
+The recorded side is captured live from the simulator, so fly the vehicle and the
+comparison fills itself in.
