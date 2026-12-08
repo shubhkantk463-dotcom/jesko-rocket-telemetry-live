@@ -647,9 +647,10 @@ function loadTrackCsv(text, slot, label) {
   const det = detectColumns(parsed.headers);
   if (det.missing.length) {
     const names = det.missing.join(' and ');
+    const article = /^[aeiou]/i.test(names) ? 'an' : 'a';
     return {
       ok: false, kind: 'bad', det: det,
-      message: label + ': could not find a ' + names + ' column in this file. ' +
+      message: label + ': could not find ' + article + ' ' + names + ' column in this file. ' +
                'Open the CSV in a text editor and make sure the first row contains column names ' +
                'such as time, altitude, velocity, thrust and mass. Then save it and load it again.'
     };
