@@ -201,6 +201,31 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .mc-mini b.val.ok{color:var(--green);}
 .mc-mini b.val.alarm{color:var(--red);}
 .mc-mini b.val.on{color:var(--green);}
+/* ---- predicted flight ---- */
+.mc-btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;}
+.pred-status{font:500 10px/1.5 var(--sans);color:var(--muted);border:1px solid var(--line);
+  border-radius:7px;padding:7px 10px;background:rgba(5,11,22,0.5);}
+.pred-status.ok{border-color:rgba(79,227,164,0.4);color:#a8f0d4;}
+.pred-status.bad{border-color:rgba(255,96,112,0.45);color:#ffc2ca;}
+.pred-cols{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+.pred-col{border:1px solid var(--line2);border-radius:20px;padding:4px 9px;
+  font:600 8.5px/1 var(--mono);letter-spacing:.7px;color:var(--muted);}
+.pred-col b{color:var(--cyan);font-weight:650;}
+.pred-col.miss{border-color:rgba(255,96,112,0.45);color:var(--red);}
+.pred-col.unk{border-color:rgba(120,160,200,0.28);color:rgba(120,160,200,0.75);}
+.pred-chart{height:158px;}
+.pred-table{width:100%;border-collapse:collapse;margin-top:2px;
+  font:600 10px/1.4 var(--mono);}
+.pred-table th{text-align:left;padding:5px 8px;color:var(--muted);
+  font:600 8px/1 var(--mono);letter-spacing:1.2px;text-transform:uppercase;
+  border-bottom:1px solid var(--line);}
+.pred-table td{padding:6px 8px;border-bottom:1px solid rgba(86,178,255,0.08);color:#d9ecfb;}
+.pred-table td:nth-child(2){color:var(--cyan);}
+.pred-table td:nth-child(3){color:var(--amber);}
+.pred-table td:nth-child(4){color:var(--text);}
+.pred-table td.up{color:var(--green);}
+.pred-table td.down{color:var(--amber);}
+.pred-table td.flat{color:var(--muted);}
 .mc-map{width:100%;height:210px;display:block;margin-bottom:9px;
   border:1px solid var(--line);border-radius:7px;background:#060d1c;}
 .mc-chart{width:100%;height:96px;display:block;margin-top:8px;border:1px solid var(--line);
