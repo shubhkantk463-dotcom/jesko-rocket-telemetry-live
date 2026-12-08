@@ -1,181 +1,148 @@
-# JESKO - Rocket Attitude & Flight Telemetry (Ground Station + Phone Sensor Link)
+# JESKO Flight Dynamics — Ground Station & Mission Control
 
-Aapke video wale project ka full rebuild: 3D rocket attitude simulator + live flight
-telemetry dashboard, jise phone ke accelerometer se control kiya jaata hai.
-Pehle wale version se zyada features, clean UI, aur real flight dynamics.
+[![Live site](https://img.shields.io/badge/live-GitHub%20Pages-4f46e5?style=for-the-badge)](https://shubhkantk463-dotcom.github.io/jesko-rocket-telemetry/)
+[![Screens](https://img.shields.io/badge/screens-3%20synchronised-4f46e5?style=for-the-badge)](#2-the-three-screens)
+[![Stack](https://img.shields.io/badge/stack-vanilla%20JS%20%C2%B7%20three.js-4f46e5?style=for-the-badge)](#4-how-it-is-built)
+[![License](https://img.shields.io/badge/license-MIT-4f46e5?style=for-the-badge)](#7-license)
+
+**Live site → <https://shubhkantk463-dotcom.github.io/jesko-rocket-telemetry/>**
+
+A ground station for a suborbital research rocket, built the way a real launch
+control room works: **three separate screens, one shared truth.** The flight
+dashboard flies the vehicle, the mission control wall watches every subsystem,
+and the phone becomes the flight computer's sensor package. All three update
+from the same state bus, so the numbers on the wall are the numbers on the pad.
+
+There is no build step, no backend and no account. Every page is plain HTML,
+CSS and JavaScript, and it runs from a static host.
 
 ---
 
-## 1. Kya-kya naya hai (vs. video wala version)
+## 1. What is in the box
 
-| Area | Video wala | Is version |
+| Area | Detail |
+|---|---|
+| Flight simulation | Procedural 3D rocket, thrust / mass / drag / g-load model, apogee and descent phases, drag-chute recovery, soft touchdown |
+| Attitude control | Artificial horizon, roll / pitch / heading / yaw rate, attitude servo with a phone-driven command loop |
+| Sensor link | Phone accelerometer over WebRTC (PeerJS) with a BroadcastChannel fallback for the same device; QR pairing, live Hz, drift and calibration |
+| Vehicle config | Name, dry mass, propellant mass, engine thrust, burn time and safe tilt limit — saved, loaded and exported as JSON |
+| Mission control | Trajectory and orbit, telemetry, propulsion, power, thermal, communication, navigation and guidance, weather, range safety, GO/NO-GO checklist, alarms and command history |
+| Predicted flight | OpenRocket CSV upload, automatic column detection, predicted-vs-recorded overlay charts, apogee and max-speed comparison in percent |
+| Ground segment | The hardware, the software stack and the team roles behind every panel, written out in full |
+
+---
+
+## 2. The three screens
+
+| Screen | File | What it does |
 |---|---|---|
-| 3D model | Simple white rocket | Procedural rocket: ogive nose, gold ring, blue band, 4 swept fins, engine bell, avionics pod, antenna |
-| Flight | Static tilt demo | Real flight dynamics: thrust, mass loss, drag, g-load, dynamic pressure, apogee, drag-chute descent, touchdown |
-| Cameras | 6 buttons | 6 cameras + time-based smooth transitions (Chase / Ground / Cockpit / Top / Side / Orbit) |
-| Telemetry | Static numbers | Live readouts + 3 rolling strip charts (attitude, altitude, g-load) + sensor chart |
-| Phone page | Basic | Own ADI ball, elevation/heading/bank tiles, calibration, invert-lean, wake-lock, fullscreen, live ground-station status |
-| Link | One path | PeerJS (WebRTC - internet se koi bhi device) + BroadcastChannel (same device/tabs, offline) |
-| Extras | - | Ghost attitude marker, velocity-vector marker, mission log, CSV recorder, manual sliders, sim-rate, engine sound, chute deployment |
+| **Flight Telemetry** | `index.html` | The operator's main view — 3D vehicle, attitude, flight data, manual control, phone pairing, strip charts and mission log |
+| **Mission Control** | `console.html` | The control-room wall — every subsystem panel, GO/NO-GO checklist, alarms, command history, vehicle config and predicted-flight comparison |
+| **Sensor Link** | `phone.html` | The phone page — live attitude ball, sensor readouts, calibration, pairing code and flight commands |
+
+They are designed to be opened on separate monitors, exactly like a launch
+control room where the trajectory screen, the vehicle screen and the
+propulsion screen sit side by side. The state bus (`js/shared.js`) keeps them
+in step:
+
+- **Same browser, different windows** — BroadcastChannel, frame-for-frame
+- **Different browser or device** — localStorage events and the WebRTC link
+- **Any page can command any page** — launch and reset sent from the console
+  reach the dashboard, and a config change on the console reaches the
+  simulator and the phone at once
 
 ---
 
-## 2. Chalane ka tarika
+## 3. Vehicle configuration
 
-### A) Apne laptop par (local)
+`js/config.js` holds the single source of truth for the rocket. The
+**Vehicle Config** panel lets you set the vehicle name, dry mass, propellant
+mass, engine thrust, burn time and the safe tilt limit.
 
-~~~bash
-node server.js          # http://<lan-ip>:8080
-node server.js --https  # https version (self-signed cert warning aayega)
-~~~
+Everything downstream follows it:
 
-Terminal me QR code print hota hai - usi ko phone se scan karo.
+- mass, thrust and burn duration drive the simulation
+- the tilt limit raises a red alarm the moment the vehicle leans past it
+- the propulsion, power and thermal panels scale with the configured engine
+- the GO/NO-GO checklist and the alarm list re-derive from the same numbers
 
-### B) Public link (recommended for phone control)
+Derived values are shown live: wet mass, thrust-to-weight ratio, specific
+impulse and delta-v.
 
-Mobile browsers sirf secure (https) page par accelerometer dete hain.
-http://192.168.x.x par iOS Safari aur Android Chrome dono motion sensors block karte hain.
-Isliye phone control ke liye https URL use karo (published link ya trusted https server).
+Two sample configurations ship in `configs/`:
+
+| File | Vehicle | Dry mass | Propellant | Thrust | Burn |
+|---|---|---|---|---|---|
+| `student-model-rocket.json` | Student Model Rocket | 12 kg | 4 kg | 220 N | 4 s |
+| `jesko-ii.json` | JESKO-II | 120 kg | 60 kg | 3200 N | 13.95 s |
 
 ---
 
-## 3. Phone se connect karna
+## 4. How it is built
 
-1. Dashboard kholo - right panel me QR code + pairing code dikhega.
-2. Phone ka camera se QR scan karo (ya pairing code manually type karo).
-3. Phone page me "Enable Accelerometer" dabao.
-   - iOS: ek permission popup aayega - Allow.
-   - Android: permission dialog - Allow.
-4. Phone ko upright (vertical) pakdo - rocket seedha khada rahega (90 deg).
-5. Phone ko jeeche/daayein tilta karo - rocket tilt hoga, ground station turant follow karega.
-6. Launch dabao (phone ya dashboard dono se).
+```
+index.html · console.html · phone.html
+        │
+        ├── js/main.js      flight dashboard: scene, control, telemetry, charts
+        ├── js/console.js   mission control wall: panels, config, predicted flight
+        ├── js/phone.js     sensor page: attitude ball, pairing, commands
+        │
+        ├── js/sim.js       flight dynamics (mass, thrust, drag, phases, tilt limit)
+        ├── js/systems.js   propulsion, power, thermal, comms, nav, weather, range safety
+        ├── js/panels.js    DOM rendering for every subsystem panel
+        ├── js/predicted.js CSV parsing, column detection, overlay charts, comparison
+        ├── js/config.js    vehicle configuration and JSON import / export
+        ├── js/shared.js    cross-screen state bus
+        ├── js/link.js      phone link: WebRTC plus BroadcastChannel
+        ├── js/scene.js     three.js scene, rocket, plume, trail, cameras
+        └── js/hud.js       artificial horizon, strip charts, QR code
+```
 
-| Phone gesture | Rocket response |
+| File | Purpose |
 |---|---|
-| Phone ko jeeche/daayein tilt karna | Rocket ka nose wahi direction me jhukta hai (rocket ka top = phone ka top) |
-| Phone ka ghoomna (twist) | Tilted state me nose ka direction badalta hai |
-| Phone ko bilkul vertical rakhna | Rocket bilkul khada, zero spin (gyro-lock safe) |
-
-Control mapping **gravity-vector** se calculate hota hai (Euler gimbal-lock nahi), isliye phone
-upright hone par rocket kabhi apne aap ghoomta nahi - na hi alpha/gamma ke noise se.
-
-"Calibrate Upright" = current pose ko "90 deg upright + zero heading" bana deta hai.
-"Reset True Gravity" = default reference pose wapas (90 deg upright, zero offsets).
+| `css/app.css` | Dashboard and console theme |
+| `css/console.css` | Mission control wall layout |
+| `css/phone.css` | Phone page layout |
+| `js/vendor/three-gz.js` | three.js r160 module build, gzip and base64 encoded, decoded in the browser so the repository stays small and the site runs with no CDN |
+| `server.js` | Optional local server with a QR code for the phone on the same Wi-Fi |
 
 ---
 
-## 4. File structure
+## 5. Predicted flight
 
-~~~
-public/
-  index.html          dashboard (ground station)
-  phone.html          phone sensor controller
-  css/app.css         dashboard theme
-  css/phone.css       phone theme
-  js/main.js          app wiring: loop, UI, charts, commands
-  js/sim.js           flight dynamics (thrust, drag, mass, apogee, chute)
-  js/scene.js         three.js scene, rocket model, cameras, trail, chute
-  js/link.js          PeerJS + BroadcastChannel transport
-  js/hud.js           artificial horizon, strip charts, QR
-  js/phone.js         sensor capture + calibration + streaming
-  js/vendor/          three.js, peerjs, qrcode (local, offline-safe)
-server.js             optional local static server
-~~~
+Load a simulation CSV exported from OpenRocket and compare it with the flight
+that really happened.
 
-No build step, no npm install. Sab vendor libs locally hain, isliye bina internet ke bhi
-chalta hai (sirf cross-device link ke liye internet chahiye).
+- **Column names are worked out automatically.** Headers may carry units
+  (`Altitude (m)`), underscores (`alt_m`) or any word order. The panel shows
+  which column was picked for time, altitude, velocity, thrust and mass, and
+  which ones it ignored.
+- **If a column cannot be found**, the panel says exactly which one is missing
+  and what to do about it, in plain language, instead of failing quietly.
+- **Two overlay graphs** — altitude and velocity, predicted in cyan and
+  recorded in orange, on the same axes.
+- **The numbers below** — predicted versus actual apogee, max speed and
+  flight duration, each with the difference in percent.
 
 ---
 
-## 5. White "ground state" look + performance
+## 6. Running it locally
 
-- Scene ab white/light engineering look me hai: white sky, light ground grid, launch pad
-  (slab + ring + 4 tie-down blocks), aur rocket ke niche soft contact shadow.
-- Rocket ko launch pad ke upar proper baithaya gaya hai (fins pad ke upar).
-- HUD overlay ka text white background ke liye dark kar diya gaya hai.
-- Performance: sky sphere/stars hata diye, ground grid chhota kiya, aur **adaptive pixel
-  ratio** - agar FPS girta hai to renderer apne aap resolution kam karta hai (1.5 -> 1.0 -> 0.75)
-  aur wapas uthata hai. Ground station ab software-rendering par bhi smooth chalta hai.
+```bash
+# any static server works
+python3 -m http.server 8080
+
+# or the bundled one, which prints the phone URL and a QR code
+node server.js
+```
+
+Open <http://localhost:8080/index.html> on the computer and scan the QR code
+with the phone. For the phone to reach the server it must be on the same
+network, and the page must be served over HTTPS — iOS Safari and Android
+Chrome block motion sensors on plain `http://` origins.
 
 ---
 
-## 6. Live links
+## 7. License
 
-- GitHub repo (source of truth): https://github.com/shubhkantk463-dotcom/jesko-rocket-telemetry
-- Live preview build (public, no login, abhi chal raha hai): https://nufce8int32bi.space.mcode.io
-- GitHub Pages (free, permanent, baad me free me chalega): https://shubhkantk463-dotcom.github.io/jesko-rocket-telemetry/
-
-### GitHub Pages ko ek baar enable karna hai
-
-1. Repo kholo: https://github.com/shubhkantk463-dotcom/jesko-rocket-telemetry/settings/pages
-2. **Build and deployment -> Source: Deploy from a branch**
-3. Branch: **main**, folder: **/ (root)** -> **Save**
-4. 1-2 minute me live ho jayega:
-   https://shubhkantk463-dotcom.github.io/jesko-rocket-telemetry/
-
-Site ka root hi repo root hai (index.html, phone.html, css/, js/), isliye koi build step nahi hai -
-GitHub Pages seedha static files serve karta hai. Har push ke baad auto-update ho jayega.
-
-Agar tum Actions wala route prefer karte ho, to `.github/workflows/static.yml` ko manually
-add kar dena (is file ko API se push nahi kiya ja sakta, GitHub workflow files ko API se block
-karta hai) aur Pages source me **GitHub Actions** chun lena.
-
-Note: `js/three.js` local vendored three.js use karta hai aur agar wo file na mile to
-automatically jsDelivr CDN pe switch kar deta hai - isliye repo halka rehta hai aur phir bhi
-har jagah chalta hai.
-
-## Vehicle Config (JSON driven dashboard)
-
-`js/config.js` holds the single source of truth for the rocket. The **Vehicle Config**
-panel (bottom of the left column, open it with *Configure*) lets you set:
-
-| Field | Meaning |
-|---|---|
-| Vehicle Name | label shown in the console and on the flight pages |
-| Dry Mass (kg) | mass of the vehicle without propellant |
-| Propellant (kg) | loaded propellant mass |
-| Thrust (N) | engine thrust at ignition |
-| Burn Time (s) | how long the engine burns |
-| Safe Tilt (deg) | tilt limit - crossing it raises a red alarm |
-
-* **Apply** - pushes the config into the simulator: mass, thrust, burn duration,
-  propellant fraction, phase timings, drag area and the alarm limits all follow it.
-* **Save / Load** - keeps the config in the browser (localStorage).
-* **Export JSON / Import JSON** - file in / file out. Sample files live in `configs/`.
-* **Sample Config** - `Student Model Rocket` (12 kg dry, 4 kg propellant, 220 N,
-  4 s burn, 25 deg tilt limit) and `JESKO-II` (the default).
-
-Derived values (wet mass, T/W ratio, specific impulse, delta-v) are shown live, and
-the dashboard reads mass, thrust, phases and alarms from this config.
-
-## Mission Control console
-
-The **Mission Control** button in the top bar opens the full console as an extra
-dashboard column (the normal 3-column view is untouched): trajectory/orbit map,
-telemetry, propulsion, power, thermal, communication, navigation & guidance,
-weather, range safety, GO/NO-GO checklist with alarms and command history, plus the
-ground-segment hardware, software stack and the team roles behind every panel.
-
-## Predicted Flight (simulation CSV vs actual)
-
-The **Predicted Flight** panel in the Mission Control console compares a simulation
-file with the flight that really happened.
-
-* **Load Simulation CSV** - take the CSV that OpenRocket exports (File > Export Simulation
-  Data) and load it here. **Load Recorded Flight CSV** does the same for a flight CSV
-  recorded by this ground station.
-* **Column names are worked out automatically.** The header row may carry units
-  ("Altitude (m)"), underscores ("alt_m") or any word order. The panel shows which
-  column was picked for time, altitude, velocity, thrust and mass, and which columns
-  it ignored.
-* **If a column cannot be found**, the panel says exactly which one is missing and
-  what to do about it - for example: *"could not find an Altitude column in this file.
-  Open the CSV in a text editor and make sure the first row contains column names such
-  as time, altitude, velocity, thrust and mass."* No silent failures.
-* **Two graphs** - altitude and velocity, with the predicted track in cyan and the
-  recorded flight in orange, on the same axes.
-* **The numbers below** - predicted vs actual apogee, max speed and flight duration,
-  each with the difference in percent.
-
-The recorded side is captured live from the simulator, so fly the vehicle and the
-comparison fills itself in.
+MIT. Do whatever you like with it, but keep the credit.
