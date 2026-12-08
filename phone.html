@@ -6,15 +6,15 @@
 <meta name="theme-color" content="#04070f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Rocket Sensor Link</title>
+<title>Sensor Link - JESKO Flight Dynamics</title>
 <link rel="stylesheet" href="css/phone.css">
 <script src="js/vendor/peerjs.min.js"></script>
 </head>
 <body>
 <div class="pwrap">
   <header class="phead">
-    <div class="ptitle">Rocket Sensor Link</div>
-    <div class="psub">Hold upright vertically for 90&deg;</div>
+    <div class="ptitle">Sensor Link</div>
+    <div class="psub">Hold upright - the rocket follows your phone</div>
     <div class="pstat" id="pStat"><span class="dot" id="pDot"></span><span id="pState">Ready</span></div>
   </header>
 
@@ -38,6 +38,12 @@
     <div class="pt"><span>Tilt</span><b id="pBank">0.0&deg;</b></div>
   </section>
 
+  <section class="pgrid pgrid2">
+    <div class="pt"><span>Vehicle</span><b id="pVehicle">JESKO-II</b></div>
+    <div class="pt"><span>Phase</span><b id="pPhase">IDLE</b></div>
+    <div class="pt"><span>Altitude</span><b id="pAlt">0 m</b></div>
+  </section>
+
   <section class="prow">
     <button class="pbtn" id="btnCal">Calibrate Upright</button>
     <button class="pbtn" id="btnGrav">Reset True Gravity</button>
@@ -58,7 +64,12 @@
     </div>
   </section>
 
-  <div class="pinfo" id="pInfo">Keep this page open while flying. Stand the phone upright for 90&deg; or tilt in any direction to steer the 3D rocket.</div>
+
+
+  <nav class="pnav">
+    <a class="plinkbtn" href="index.html">Flight Telemetry</a>
+    <a class="plinkbtn" href="console.html">Mission Control</a>
+  </nav>
 
   <section class="plink">
     <button class="pbtn go" id="btnLaunch">Launch</button>
