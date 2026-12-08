@@ -1,0 +1,19 @@
+
+/* ---- mission control console page ---- */
+.console-body{overflow:auto;}
+.console-app{min-height:100vh;display:flex;flex-direction:column;gap:10px;padding:10px;}
+.console-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:10px 16px;border:1px solid var(--line);border-radius:12px;
+  background:linear-gradient(180deg,rgba(16,28,50,0.9),rgba(7,13,26,0.82));
+  box-shadow:0 1px 0 rgba(255,255,255,0.05) inset,0 14px 34px rgba(0,0,0,0.45);
+  position:sticky;top:0;z-index:20;backdrop-filter:blur(8px);}
+.console-topstats{display:flex;gap:8px;flex-wrap:wrap;}
+.console-nav{display:flex;gap:6px;flex-wrap:wrap;}
+.console-nav .mc-btn{text-decoration:none;display:inline-flex;align-items:center;}
+.console-cols{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.35fr);gap:10px;align-items:start;}
+.console-col{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.console-col.console-wide .mc-inner{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));}
+.console-actions{display:flex;gap:8px;margin-top:10px;}
+.console-actions .btn{flex:1;}
+.console-body .mc-panel h2{font-size:10.5px;}
+@media (max-width:1100px){ .console-cols{grid-template-columns:1fr;} }
