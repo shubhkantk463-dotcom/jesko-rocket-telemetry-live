@@ -316,6 +316,40 @@
         </div>
       </section>
 
+      <section class="panel mc-panel mc-wide" id="predPanel">
+        <h2>Predicted Flight <em>simulation CSV vs actual flight</em></h2>
+        <div class="mc-btnrow">
+          <button class="btn small" id="btnLoadPred">Load Simulation CSV</button>
+          <button class="btn small" id="btnLoadAct">Load Recorded Flight CSV</button>
+          <button class="btn small" id="btnClearPred">Clear</button>
+          <input type="file" id="filePred" accept=".csv,text/csv" hidden>
+          <input type="file" id="fileAct" accept=".csv,text/csv" hidden>
+        </div>
+        <div class="pred-status" id="predStatus">No simulation loaded yet. Export a CSV from OpenRocket and load it here.</div>
+        <div class="pred-cols" id="predCols"></div>
+        <div class="mc-split">
+          <div>
+            <span class="mc-cap">Altitude - predicted vs recorded</span>
+            <canvas id="predAltChart" class="mc-chart pred-chart" width="620" height="170"></canvas>
+          </div>
+          <div>
+            <span class="mc-cap">Velocity - predicted vs recorded</span>
+            <canvas id="predVelChart" class="mc-chart pred-chart" width="620" height="170"></canvas>
+          </div>
+        </div>
+        <span class="mc-cap">Predicted vs actual</span>
+        <table class="pred-table">
+          <thead>
+            <tr><th>Parameter</th><th>Predicted</th><th>Actual</th><th>Difference</th></tr>
+          </thead>
+          <tbody id="predTableBody">
+            <tr><td>Apogee</td><td>--</td><td>--</td><td>--</td></tr>
+            <tr><td>Max speed</td><td>--</td><td>--</td><td>--</td></tr>
+            <tr><td>Flight duration</td><td>--</td><td>--</td><td>--</td></tr>
+          </tbody>
+        </table>
+        <span class="mc-cap">Simpler words: "Predicted" is what the simulation file says should happen, "Actual" is what really happened in this ground station.</span>
+      </section>
       <section class="panel mc-panel mc-wide">
         <h2>Ground Segment &amp; Teams <em>who is behind each panel</em></h2>
         <div class="mc-split">
