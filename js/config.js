@@ -10,6 +10,8 @@
  * Configs are plain JSON so they can be saved, re-loaded and exported.
  */
 
+import { store, KEYS } from './shared.js';
+
 export const CONFIG_VERSION = '1.1';
 export const STORAGE_KEY = 'jesko.vehicle.config.v1';
 
@@ -153,7 +155,7 @@ export class VehicleConfig {
   /* ---------------- local storage ---------------- */
   save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.toJSON()));
+      store.set(KEYS.config, this.toJSON());
       return true;
     } catch (e) {
       return false;
@@ -162,16 +164,24 @@ export class VehicleConfig {
 
   static load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = store.get(KEYS.config, null);
       if (!raw) return null;
-      return VehicleConfig.fromJSON(JSON.parse(raw));
+      return VehicleConfig.fromJSON(raw);
     } catch (e) {
       return null;
     }
   }
 
   static clear() {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    try { store.remove(KEYS.config); } catch (e) {}
+  }
+
+  /** watch for the config changing on another page */
+  static onChange(fn) {
+    return store.subscribe(KEYS.config, function (value, origin) {
+      if (!value || !value.vehicle) return;
+      try { fn(VehicleConfig.fromJSON(value), origin); } catch (e) { /* ignore */ }
+    });
   }
 
   /* ---------------- file export / import ---------------- */
