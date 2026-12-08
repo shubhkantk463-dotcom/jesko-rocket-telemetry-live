@@ -57,4 +57,14 @@ body{
 .pinfo{border:1px solid var(--line); border-left:2px solid var(--cyan-d); border-radius:8px; padding:10px 12px;
   background:rgba(79,216,255,0.05); font:500 11px/1.5 var(--mono); color:#9fb6d0;}
 .pground{text-align:center; font:600 10px/1 var(--mono); letter-spacing:1.1px; color:var(--muted); padding:4px 0 2px;}
+/* ---- screen navigation ---- */
+.screen-nav{display:flex;gap:6px;flex-wrap:wrap;margin-right:4px;}
+.screen-nav .mc-btn{text-decoration:none;display:inline-flex;align-items:center;}
+.screen-nav .mc-btn.active{background:linear-gradient(180deg,#1b6f9c,#0d3f5c);border-color:rgba(79,216,255,0.6);color:#eaf9ff;}
+.pnav{display:flex;gap:7px;justify-content:center;margin-top:2px;}
+.plinkbtn{flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);border-radius:10px;
+  padding:9px 8px;font:650 9px/1 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);
+  background:rgba(7,13,26,0.5);}
+.plinkbtn:active{border-color:var(--cyan);color:var(--cyan);}
+.pgrid2{grid-template-columns:repeat(3,1fr);}
 @media (max-height:700px){ #pBall{width:min(58vw,190px);} .pangle b{font-size:28px;} }
