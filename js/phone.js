@@ -1,5 +1,6 @@
 import { Link } from './link.js';
 import { drawADI } from './hud.js';
+import { store, KEYS } from './shared.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -217,6 +218,20 @@ window.__phone = {
   g: g, link: link
 };
 
+/* ---------------- live flight state from the ground station ---------------- */
+const liveState = {};
+store.subscribe(KEYS.flight, function (st) {
+  if (!st) return;
+  liveState.vehicle = st.vehicle;
+  liveState.phase = st.phase;
+  liveState.alt = st.alt;
+  // write straight away - a background tab gets its animation frames throttled,
+  // so waiting for the next frame would make this readout lag behind
+  $('pVehicle').textContent = st.vehicle || 'JESKO-II';
+  $('pPhase').textContent = String(st.phase || 'idle').toUpperCase();
+  $('pAlt').textContent = Math.round(st.alt || 0) + ' m';
+});
+
 /* ---------------- loop ---------------- */
 function loop(now) {
   orientWindow += (now - lastTick); lastTick = now;
@@ -239,6 +254,9 @@ function loop(now) {
     }
   }
   $('pHz').textContent = hz + ' Hz - ' + (sensorOn ? 'streaming' : 'idle');
+  $('pVehicle').textContent = liveState.vehicle || 'JESKO-II';
+  $('pPhase').textContent = String(liveState.phase || 'idle').toUpperCase();
+  $('pAlt').textContent = Math.round(liveState.alt || 0) + ' m';
   $('pAx').textContent = g[0].toFixed(2);
   $('pAy').textContent = g[1].toFixed(2);
   $('pAz').textContent = g[2].toFixed(2);
