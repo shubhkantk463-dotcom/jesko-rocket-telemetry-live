@@ -61,11 +61,11 @@ function makeSkyTexture() {
   c.width = 32; c.height = 512;
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0.00, '#02040a');
-  grad.addColorStop(0.45, '#05101f');
-  grad.addColorStop(0.72, '#0a2340');
-  grad.addColorStop(0.88, '#0e3357');
-  grad.addColorStop(1.00, '#061527');
+  grad.addColorStop(0.00, '#08172b');
+  grad.addColorStop(0.32, '#0b2038');
+  grad.addColorStop(0.58, '#0e2b46');
+  grad.addColorStop(0.80, '#0a1e33');
+  grad.addColorStop(1.00, '#050d18');
   g.fillStyle = grad;
   g.fillRect(0, 0, 32, 512);
   const t = new THREE.CanvasTexture(c);
@@ -207,8 +207,8 @@ export function createScene(canvas) {
   renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xeef3f8);
-  scene.fog = new THREE.Fog(0xeef3f8, 55, 230);
+  scene.background = makeSkyTexture();
+  scene.fog = new THREE.Fog(0x0f3a5c, 70, 320);
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1200);
   camera.position.set(7, 3.5, 9);
 
@@ -255,8 +255,8 @@ export function createScene(canvas) {
   shadow.position.y = 0.155;
   scene.add(shadow);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc4d0dd, 1.0));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+  scene.add(new THREE.HemisphereLight(0xd6e8fb, 0x2a3f57, 0.95));
+  scene.add(new THREE.AmbientLight(0xbcd4f2, 0.35));
   const key = new THREE.DirectionalLight(0xffffff, 1.7);
   key.position.set(7, 12, 5);
   scene.add(key);
