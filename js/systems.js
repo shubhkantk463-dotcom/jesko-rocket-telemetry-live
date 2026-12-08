@@ -103,7 +103,7 @@ export class Systems {
     const mdot = Math.max(0.001, this.cfg.propellantMass / this.cfg.burnTime);
     p.isp = this.cfg.thrust / (mdot * 9.81);
     p.engine = burning ? 'ON' : (sim.phase === 'idle' ? 'OFF' : 'CUTOFF');
-    p.stage = this.sepDone ? 'S2 COAST' : (flying ? 'S1 BURNING' : 'S1 ARMED');
+    p.stage = sim.phase === 'coast' ? 'S1 COAST' : (this.sepDone ? 'S2 COAST' : (flying ? 'S1 BURNING' : 'S1 ARMED'));
     p.burnLeft = Math.max(0, sim.cfg.burnTime - (sim.fuel / Math.max(0.001, sim.cfg.burnRate)));
     p.sep = this.sepDone;
     p.fairing = this.fairDone ? 'JETTISONED' : 'ATTACHED';
