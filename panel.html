@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060c">
+<title>Mission Panel - JESKO Flight Dynamics</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/panel.css">
+<script src="js/vendor/qrcode.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">JS</div>
+      <div class="brand-text">
+        <h1>Mission Panel</h1>
+        <p>JESKO FLIGHT DYNAMICS - CONTROL WALL</p>
+      </div>
+    </div>
+    <div class="topstats">
+      <nav class="screen-nav">
+        <a class="mc-btn" href="index.html">Flight Telemetry</a>
+        <a class="mc-btn" href="console.html">Mission Control</a>
+        <a class="mc-btn" href="phone.html">Sensor Link</a>
+        <a class="mc-btn active" href="panel.html">Panel</a>
+      </nav>
+      <div class="chip"><span class="k">T+</span><span class="v" id="clock">00:00.0</span></div>
+      <div class="chip"><span class="k">PHASE</span><span class="v accent" id="phaseChip">STANDBY</span></div>
+      <div class="chip"><span class="k">LINK</span><span class="v" id="linkChip">LOCAL</span></div>
+      <div class="chip"><span class="k">FPS</span><span class="v" id="fps">60</span></div>
+    </div>
+  </header>
+  <main class="grid">
+    <aside class="col left">
+      <section class="panel">
+        <h2>Attitude <em>Artificial Horizon</em></h2>
+        <div class="adi-wrap">
+          <canvas id="adi" width="440" height="440"></canvas>
+          <div class="adi-readout">
+            <span class="lbl">Angle To Ground</span>
+            <span class="big" id="angleBig">90.0&deg;</span>
+          </div>
+        </div>
+        <div class="mini-grid">
+          <div class="mini"><span>Pitch</span><b id="mPitch">0.0&deg;</b></div>
+          <div class="mini"><span>Roll</span><b id="mRoll">0.0&deg;</b></div>
+          <div class="mini"><span>Heading</span><b id="mHdg">000&deg;</b></div>
+          <div class="mini"><span>Yaw Rate</span><b id="mYawRate">0.0&deg;/s</b></div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Flight Data</h2>
+        <div class="stat-grid">
+          <div class="stat"><span>Altitude</span><b id="sAlt">0.0</b><i>m</i></div>
+          <div class="stat"><span>Velocity</span><b id="sVel">0.0</b><i>m/s</i></div>
+          <div class="stat"><span>Vert Speed</span><b id="sVs">0.0</b><i>m/s</i></div>
+          <div class="stat"><span>G-Load</span><b id="sG">1.00</b><i>g</i></div>
+          <div class="stat"><span>Thrust</span><b id="sThrust">0</b><i>N</i></div>
+          <div class="stat"><span>Mass</span><b id="sMass">180</b><i>kg</i></div>
+          <div class="stat"><span>Apogee Est</span><b id="sApo">0</b><i>m</i></div>
+          <div class="stat"><span>Downrange</span><b id="sDown">0</b><i>m</i></div>
+          <div class="stat"><span>Dynamic Q</span><b id="sQ">0</b><i>Pa</i></div>
+          <div class="stat"><span>Reached</span><b id="sAltMax">0</b><i>m</i></div>
+        </div>
+        <div class="fuel-wrap"><span>Propellant</span>
+          <div class="bar"><i id="fuelBar" style="width:100%"></i></div>
+          <b id="fuelPct">100%</b>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Control &amp; Calibration</h2>
+        <div class="btn-row">
+          <button class="btn primary" id="btnLaunch">Launch</button>
+          <button class="btn" id="btnReset">Reset Flight</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btnCalUpright">Calibrate Upright</button>
+          <button class="btn" id="btnResetGrav">Reset True Gravity</button>
+        </div>
+        <div class="slider-row"><label>Manual Pitch <b id="lPitch">0&deg;</b></label>
+          <input type="range" id="slPitch" min="-60" max="60" step="0.5" value="0"></div>
+        <div class="slider-row"><label>Manual Heading <b id="lHeading">0&deg;</b></label>
+          <input type="range" id="slHeading" min="-180" max="180" step="1" value="0"></div>
+        <div class="slider-row"><label>Manual Bank <b id="lBank">0&deg;</b></label>
+          <input type="range" id="slBank" min="-180" max="180" step="1" value="0"></div>
+        <div class="toggle-row">
+          <label class="tog"><input type="checkbox" id="tgGhost" checked><span>Ghost</span></label>
+          <label class="tog"><input type="checkbox" id="tgTrail" checked><span>Trail</span></label>
+          <label class="tog"><input type="checkbox" id="tgGrid" checked><span>Grid</span></label>
+          <label class="tog"><input type="checkbox" id="tgManual"><span>Manual</span></label>
+        </div>
+      </section>
+    </aside>
+    <section class="stage">
+      <div class="stage-inner">
+        <canvas id="view"></canvas>
+        <div class="hud-overlay">
+          <div class="hud-tl">
+            <div class="hud-title" id="hudPhase">STANDBY</div>
+            <div class="hud-sub">MISSION PANEL - MIRRORED FROM THE GROUND STATION</div>
+          </div>
+          <div class="hud-tr"><div class="hud-big" id="hudAlt">0</div><div class="hud-unit">m ALT</div></div>
+          <div class="hud-center">
+            <svg class="reticle" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="46" fill="none" stroke="rgba(127,216,255,0.35)" stroke-width="1.5" stroke-dasharray="4 6"></circle>
+              <path d="M100 44 L100 74 M100 126 L100 156 M44 100 L74 100 M126 100 L156 100" stroke="rgba(127,216,255,0.7)" stroke-width="1.5" fill="none"></path>
+              <circle cx="100" cy="100" r="2.5" fill="#7fd8ff"></circle>
+            </svg>
+            <div class="vec" id="vecMarker"></div>
+            <div class="ghostmark" id="ghostMarker"></div>
+          </div>
+          <div class="hud-bl">
+            <div class="cam-btns">
+              <button class="cam active" data-cam="chase">Chase</button>
+              <button class="cam" data-cam="ground">Ground</button>
+              <button class="cam" data-cam="cockpit">Cockpit</button>
+              <button class="cam" data-cam="top">Top</button>
+              <button class="cam" data-cam="side">Side</button>
+              <button class="cam" data-cam="orbit">Orbit</button>
+            </div>
+          </div>
+          <div class="hud-br"><span class="dot"></span><span id="hudLink">LOCAL LINK</span></div>
+        </div>
+        <div class="countdown" id="countdown"></div>
+        <div class="toast" id="toast"></div>
+      </div>
+    </section>
+    <aside class="col right">
+      <section class="panel">
+        <h2>Sensor Link <em>Pair Device</em></h2>
+        <div class="qr-row">
+          <div class="qr-box"><div id="qr"></div></div>
+          <div class="qr-side">
+            <span class="lbl">Pairing code</span>
+            <div class="code" id="pairCode">----</div>
+            <span class="lbl">Status</span>
+            <div class="state" id="pairState">Waiting for phone</div>
+            <button class="btn small" id="btnCopy">Copy Link</button>
+          </div>
+        </div>
+        <div class="usb-row">
+          <button class="btn small" id="btnUsb">USB Link</button>
+          <div class="state" id="usbState">USB feed idle</div>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Sensor Stream <em id="srcLabel">No Device</em></h2>
+        <div class="mini-grid">
+          <div class="mini"><span>Rate</span><b id="sHz">0 Hz</b></div>
+          <div class="mini"><span>Rocket Angle</span><b id="sAngle">0.0&deg;</b></div>
+          <div class="mini"><span>Tilt</span><b id="sTilt">0.0&deg;</b></div>
+          <div class="mini"><span>G-Load</span><b id="sGload">1.00</b></div>
+          <div class="mini"><span>Downrange</span><b id="sDown2">0 m</b></div>
+          <div class="mini"><span>Mass</span><b id="sMass2">180 kg</b></div>
+        </div>
+        <canvas id="sensorChart" class="chart" width="520" height="120"></canvas>
+        <div class="btn-row">
+          <button class="btn small" id="btnCalUpright2">Calibrate</button>
+          <button class="btn small" id="btnResetGrav2">Reset Gravity</button>
+        </div>
+      </section>
+      <section class="panel grow">
+        <h2>Mission Log</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+    </aside>
+  </main>
+  <footer class="charts">
+    <div class="chart-box"><span class="ct">Attitude Command &amp; Response</span><canvas id="chartAtt" width="640" height="130"></canvas></div>
+    <div class="chart-box"><span class="ct">Altitude Profile</span><canvas id="chartAlt" width="640" height="130"></canvas></div>
+    <div class="chart-box"><span class="ct">Accelerometer Load</span><canvas id="chartG" width="640" height="130"></canvas></div>
+  </footer>
+</div>
+<script type="module" src="js/panel.js"></script>
+</body>
+</html>
