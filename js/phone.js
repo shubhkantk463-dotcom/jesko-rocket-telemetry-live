@@ -218,6 +218,30 @@ window.__phone = {
   g: g, link: link
 };
 
+/* ------------------------------------------------------------------
+ * Plain global for the USB / CDP bridge (tools/usb-bridge.mjs).
+ * The bridge reads this over the Chrome DevTools Protocol when the
+ * phone is plugged in with a USB cable, so the ground station can take
+ * sensor data straight off the phone without any app install.
+ * ---------------------------------------------------------------- */
+setInterval(function () {
+  window.__jeskoSensor = {
+    ok: !!latest,
+    ts: Date.now(),
+    hz: hz,
+    sensorOn: sensorOn,
+    g: [g[0], g[1], g[2]],
+    alpha: raw.alpha,
+    beta: raw.beta,
+    gamma: raw.gamma,
+    elev: latest ? latest.elev : 0,
+    azim: latest ? latest.azim : 0,
+    pitch: latest ? latest.pitch : 0,
+    roll: latest ? latest.rollDev : 0,
+    page: location.pathname
+  };
+}, 100);
+
 /* ---------------- live flight state from the ground station ---------------- */
 const liveState = {};
 store.subscribe(KEYS.flight, function (st) {
