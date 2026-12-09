@@ -99,6 +99,7 @@ export const KEYS = {
   flight: 'flight.state',
   track: 'flight.track',
   path: 'flight.path',
+  events: 'flight.events',
   command: 'command'
 };
 
