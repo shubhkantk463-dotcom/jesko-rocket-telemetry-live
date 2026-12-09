@@ -1,7 +1,7 @@
 # JESKO Flight Dynamics — Ground Station & Mission Control
 
 [![Live site](https://img.shields.io/badge/live-GitHub%20Pages-4f46e5?style=for-the-badge)](https://shubhkantk463-dotcom.github.io/jesko-rocket-telemetry/)
-[![Screens](https://img.shields.io/badge/screens-3%20synchronised-4f46e5?style=for-the-badge)](#2-the-three-screens)
+[![Screens](https://img.shields.io/badge/screens-4%20synchronised-4f46e5?style=for-the-badge)](#2-the-four-screens)
 [![Stack](https://img.shields.io/badge/stack-vanilla%20JS%20%C2%B7%20three.js-4f46e5?style=for-the-badge)](#4-how-it-is-built)
 [![License](https://img.shields.io/badge/license-MIT-4f46e5?style=for-the-badge)](#7-license)
 
@@ -32,13 +32,14 @@ CSS and JavaScript, and it runs from a static host.
 
 ---
 
-## 2. The three screens
+## 2. The four screens
 
 | Screen | File | What it does |
 |---|---|---|
 | **Flight Telemetry** | `index.html` | The operator's main view — 3D vehicle, attitude, flight data, manual control, phone pairing, strip charts and mission log |
 | **Mission Control** | `console.html` | The control-room wall — every subsystem panel, GO/NO-GO checklist, alarms, command history, vehicle config and predicted-flight comparison |
 | **Sensor Link** | `phone.html` | The phone page — live attitude ball, sensor readouts, calibration, pairing code and flight commands |
+| **Mission Panel** | `panel.html` | The control wall — the same dashboard structure in the NASA-panel palette, mirrored live from the ground station, with launch, reset and manual attitude control |
 
 They are designed to be opened on separate monitors, exactly like a launch
 control room where the trajectory screen, the vehicle screen and the
@@ -53,7 +54,36 @@ in step:
 
 ---
 
-## 3. Vehicle configuration
+## 3. Wired link over USB
+
+The phone can stay plugged into the computer with a USB cable and still fly
+the rocket. `tools/usb-bridge.mjs` reads the phone sensors straight over the
+Chrome DevTools Protocol and republishes them on a small local feed that the
+ground station polls.
+
+```bash
+# plug the phone in, turn on USB debugging and open phone.html on it
+adb forward tcp:9222 localabstract:chrome_devtools_remote
+
+# start the bridge - it runs the adb forward for you as well
+node tools/usb-bridge.mjs
+```
+
+Then press **USB Link** on the ground station or on the Mission Panel. The
+feed is served from `http://127.0.0.1:8111/sensors` and the vehicle flies
+from it exactly like the wireless link.
+
+| Option | Meaning |
+|---|---|
+| `--port 8111` | port of the local sensor feed |
+| `--cdp 9222` | port of the forwarded Chrome DevTools socket |
+| `--page phone.html` | which phone tab to attach to |
+| `--no-adb` | never touch adb, assume the port is already forwarded |
+| `--demo` | synthetic device, no phone needed |
+
+---
+
+## 4. Vehicle configuration
 
 `js/config.js` holds the single source of truth for the rocket. The
 **Vehicle Config** panel lets you set the vehicle name, dry mass, propellant
@@ -78,14 +108,15 @@ Two sample configurations ship in `configs/`:
 
 ---
 
-## 4. How it is built
+## 5. How it is built
 
 ```
-index.html · console.html · phone.html
+index.html · console.html · phone.html · panel.html
         │
         ├── js/main.js      flight dashboard: scene, control, telemetry, charts
         ├── js/console.js   mission control wall: panels, config, predicted flight
         ├── js/phone.js     sensor page: attitude ball, pairing, commands
+        ├── js/panel.js     mission panel: mirrors the flight state, sends commands
         │
         ├── js/sim.js       flight dynamics (mass, thrust, drag, phases, tilt limit)
         ├── js/systems.js   propulsion, power, thermal, comms, nav, weather, range safety
@@ -103,12 +134,14 @@ index.html · console.html · phone.html
 | `css/app.css` | Dashboard and console theme |
 | `css/console.css` | Mission control wall layout |
 | `css/phone.css` | Phone page layout |
+| `css/panel.css` | NASA-panel colour theme for the mission panel |
+| `tools/usb-bridge.mjs` | USB / ADB bridge that republishes the phone sensors locally |
 | `js/vendor/three-gz.js` | three.js r160 module build, gzip and base64 encoded, decoded in the browser so the repository stays small and the site runs with no CDN |
 | `server.js` | Optional local server with a QR code for the phone on the same Wi-Fi |
 
 ---
 
-## 5. Predicted flight
+## 6. Predicted flight
 
 Load a simulation CSV exported from OpenRocket and compare it with the flight
 that really happened.
@@ -126,7 +159,7 @@ that really happened.
 
 ---
 
-## 6. Running it locally
+## 7. Running it locally
 
 ```bash
 # any static server works
@@ -143,6 +176,6 @@ Chrome block motion sensors on plain `http://` origins.
 
 ---
 
-## 7. License
+## 8. License
 
 MIT. Do whatever you like with it, but keep the credit.
