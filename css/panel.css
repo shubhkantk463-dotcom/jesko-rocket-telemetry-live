@@ -1,0 +1,129 @@
+/* JESKO Flight Dynamics - Mission Panel theme
+   Same layout as the Flight Telemetry dashboard, recoloured with the
+   'Panel Web NASA' concept palette: night sky, glass surfaces, blue glow. */
+
+:root{
+  --bg:#04060c;
+  --panel:rgba(255,255,255,.055);
+  --panel2:rgba(255,255,255,.018);
+  --line:rgba(255,255,255,.10);
+  --line2:rgba(160,200,255,.22);
+  --cyan:#7fd8ff;
+  --cyan-d:#4f8cff;
+  --amber:#ffb648;
+  --green:#4fe3a4;
+  --red:#ff6070;
+  --text:#e9f1ff;
+  --muted:#8ea3c0;
+}
+
+body{
+  background:
+    radial-gradient(980px 640px at 16% -12%, rgba(37,110,255,.30), transparent 62%),
+    radial-gradient(820px 600px at 92% 112%, rgba(126,86,255,.22), transparent 64%),
+    radial-gradient(700px 520px at 0% 88%, rgba(0,196,255,.13), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+
+/* glass surfaces */
+.topbar{
+  border-radius:18px;
+  border-color:var(--line);
+  background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.02));
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 26px 70px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.06) inset;
+}
+.panel{
+  border-radius:18px;
+  border-color:var(--line);
+  background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.016));
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:0 24px 58px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.05) inset;
+}
+.panel h2{color:#8fe6ff;letter-spacing:2.4px;}
+.panel h2 em{color:#7d94b6;}
+
+.brand-mark{
+  border-radius:12px;
+  background:linear-gradient(140deg,#7fd8ff,#2f7fd8);
+  box-shadow:0 0 26px rgba(79,140,255,.5);
+}
+.brand-text h1{color:#eaf3ff;}
+.brand-text p{color:#5f8fd0;}
+
+.chip{
+  border-radius:999px;
+  border-color:var(--line);
+  background:rgba(255,255,255,.05);
+  padding:6px 13px;
+}
+.chip .v{color:#eaf3ff;}
+.chip .v.accent{color:#7fd8ff;}
+
+.mini,.stat{
+  border-radius:12px;
+  border-color:var(--line);
+  background:rgba(255,255,255,.042);
+}
+.mini b,.stat b{color:#eaf4ff;}
+.stat i{color:#5f8fd0;}
+.adi-readout .big{color:#eaf6ff;text-shadow:0 0 22px rgba(127,216,255,.55);}
+
+.btn{
+  border-radius:10px;
+  border-color:var(--line);
+  background:rgba(255,255,255,.06);
+  color:#d6e6fb;
+}
+.btn:hover{border-color:rgba(127,216,255,.45);background:rgba(127,216,255,.12);}
+.btn.primary{
+  background:linear-gradient(180deg,#8fdcff,#2f7fd8);
+  border-color:transparent;color:#03121d;
+  box-shadow:0 0 26px rgba(79,140,255,.45);
+}
+
+.mc-btn{
+  border-radius:999px;
+  border-color:var(--line);
+  background:rgba(255,255,255,.05);
+  color:#bcd2ee;
+}
+.mc-btn:hover{background:rgba(127,216,255,.14);border-color:rgba(127,216,255,.42);color:#eaf6ff;}
+.mc-btn.active{
+  background:linear-gradient(180deg,rgba(127,216,255,.26),rgba(79,140,255,.12));
+  border-color:rgba(127,216,255,.55);color:#eaf6ff;
+}
+
+.stage-inner{
+  border-radius:18px;
+  border-color:var(--line);
+  background:radial-gradient(900px 620px at 50% 34%,rgba(26,64,126,.34),rgba(4,7,14,.92));
+}
+.cam{border-radius:999px;}
+
+.chart-box{
+  border-radius:16px;
+  border-color:var(--line);
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));
+}
+.ct{color:#8ea3c0;}
+
+.log li{
+  background:rgba(255,255,255,.035);
+  border-left-color:var(--cyan-d);
+  border-radius:0 8px 8px 0;
+}
+.qr-box{
+  border-radius:12px;
+  border-color:var(--line2);
+  background:rgba(255,255,255,.92);
+}
+.qr-side .code{color:#7fd8ff;}
+
+.col::-webkit-scrollbar-thumb{background:rgba(127,216,255,.26);}
+.col{scrollbar-color:rgba(127,216,255,.28) transparent;}
+
+.tog{border-radius:999px;}
+.tog:has(input:checked){color:#7fd8ff;border-color:rgba(127,216,255,.45);background:rgba(127,216,255,.1);}
+.slider-row label b{color:#7fd8ff;}
