@@ -24,6 +24,7 @@
         <a class="mc-btn active" href="index.html">Flight Telemetry</a>
         <a class="mc-btn" href="console.html">Mission Control</a>
         <a class="mc-btn" href="phone.html">Sensor Link</a>
+        <a class="mc-btn" href="panel.html">Panel</a>
       </nav>
       <div class="chip"><span class="k">T+</span><span class="v" id="clock">00:00.0</span></div>
       <div class="chip"><span class="k">PHASE</span><span class="v accent" id="phaseChip">STANDBY</span></div>
@@ -185,6 +186,10 @@
             <div class="state" id="pairState">Waiting for phone</div>
             <button class="btn small" id="btnCopy">Copy Link</button>
           </div>
+        </div>
+        <div class="usb-row">
+          <button class="btn small" id="btnUsb">USB Link</button>
+          <div class="state" id="usbState">USB feed idle</div>
         </div>
       </section>
       <section class="panel">
