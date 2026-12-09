@@ -73,6 +73,13 @@ Then press **USB Link** on the ground station or on the Mission Panel. The
 feed is served from `http://127.0.0.1:8111/sensors` and the vehicle flies
 from it exactly like the wireless link.
 
+> **Note** - Chrome refuses to let a public https page read a loopback
+> address, so the wired link is meant for the local server: run
+> `node server.js` on the computer and open
+> <http://localhost:8080/index.html>. Chrome also offers an
+> "allow local network access" prompt on the hosted page - accept it if
+> you want to drive the vehicle by USB from there.
+
 | Option | Meaning |
 |---|---|
 | `--port 8111` | port of the local sensor feed |
