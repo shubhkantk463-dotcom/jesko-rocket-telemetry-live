@@ -43,6 +43,9 @@ const USE_ADB = !has('no-adb');
 const PAGE_MATCH = String(opt('page', 'phone.html'));
 
 const CORS = {
+  'Access-Control-Allow-Private-Network': 'true',
+  'Access-Control-Allow-Headers': '*',
+  'Vary': 'Origin',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type'
@@ -177,7 +180,7 @@ const server = (await import('node:http')).createServer((req, res) => {
     res.writeHead(code, { 'Content-Type': 'application/json', ...CORS, 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
   };
-  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+  if (req.method === 'OPTIONS') { res.writeHead(204, { ...CORS, 'Access-Control-Max-Age': '600' }); return res.end(); }
   if (url.pathname === '/sensors') return send(200, state.sample);
   if (url.pathname === '/status') {
     return send(200, {
