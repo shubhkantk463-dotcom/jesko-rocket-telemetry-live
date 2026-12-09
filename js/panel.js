@@ -124,7 +124,7 @@ async function usbPoll() {
       $('usbState').className = 'state warn';
     }
   } catch (e) {
-    $('usbState').textContent = 'USB bridge not running - start node tools/usb-bridge.mjs';
+    $('usbState').textContent = 'USB feed unreachable - start node tools/usb-bridge.mjs (a public https page is blocked from loopback; use the local server)';
     $('usbState').className = 'state warn';
   }
 }
