@@ -27,7 +27,8 @@ const app = {
   recording: false, records: [],
   simSensor: false, simT: 0,
   lastSeq: -1, rateCount: 0, rateStart: 0,
-  linkState: 'local'
+  linkState: 'local',
+  events: []
 };
 
 const chartAtt = new Chart($('chartAtt'), { color: '#4fd8ff', fill: 'rgba(79,216,255,0.14)', min: 0, max: 180, label: 'deg' });
@@ -36,23 +37,25 @@ const chartG = new Chart($('chartG'), { color: '#ffb648', fill: 'rgba(255,182,72
 const chartSensor = new Chart($('sensorChart'), { color: '#9d7bff', fill: 'rgba(157,123,255,0.14)', min: 0, max: 180, autoMax: true, label: 'deg' });
 
 /* ---------------- link ---------------- */
+function applySensor(msg) {
+  if (msg.seq !== undefined && msg.seq === app.lastSeq) return;
+  app.lastSeq = msg.seq;
+  app.sensor = msg;
+  if (!app.forceManual) app.source = 'sensor';
+  app.rateCount++;
+  const now = performance.now();
+  if (!app.rateStart) app.rateStart = now;
+  if (now - app.rateStart >= 1000) {
+    app.sensorHz = app.rateCount * 1000 / (now - app.rateStart);
+    app.rateCount = 0;
+    app.rateStart = now;
+  }
+  $('srcLabel').textContent = msg.src || 'Device';
+}
+
 const link = new Link({
   role: 'ground',
-  onSensor: (msg) => {
-    if (msg.seq !== undefined && msg.seq === app.lastSeq) return;
-    app.lastSeq = msg.seq;
-    app.sensor = msg;
-    if (!app.forceManual) app.source = 'sensor';
-    app.rateCount++;
-    const now = performance.now();
-    if (!app.rateStart) app.rateStart = now;
-    if (now - app.rateStart >= 1000) {
-      app.sensorHz = app.rateCount * 1000 / (now - app.rateStart);
-      app.rateCount = 0;
-      app.rateStart = now;
-    }
-    $('srcLabel').textContent = msg.src || 'Device';
-  },
+  onSensor: applySensor,
   onCommand: (msg) => {
     if (msg.action === 'launch') doLaunch();
     else if (msg.action === 'reset') resetFlight();
@@ -83,6 +86,55 @@ function refreshQR(code) {
 }
 refreshQR(link.code);
 
+/* ---------------- USB sensor link ----------------
+ * The phone is plugged into this computer with a USB cable and
+ * tools/usb-bridge.mjs republishes the phone sensors on a small local
+ * feed. The ground station polls that feed and flies the rocket from it,
+ * exactly like the wireless link.
+ */
+const USB_FEED = 'http://127.0.0.1:8111/sensors';
+const usb = { on: false, timer: null, seq: 0 };
+
+async function usbPoll() {
+  if (!usb.on) return;
+  try {
+    const res = await fetch(USB_FEED, { cache: 'no-store' });
+    const d = await res.json();
+    if (d && d.ok) {
+      applySensor({
+        t: 'sensor', seq: ++usb.seq,
+        elev: d.elev, azim: d.azim, roll: d.roll,
+        g: d.g, beta: d.beta, gamma: d.gamma, alpha: d.alpha,
+        src: 'USB'
+      });
+      $('usbState').textContent = 'USB feed live - ' + Math.round(d.hz || 0) + ' Hz - ' +
+        (d.demo ? 'demo device' : 'phone over USB');
+      $('usbState').className = 'state good';
+    } else {
+      $('usbState').textContent = 'USB feed waiting for the phone';
+      $('usbState').className = 'state warn';
+    }
+  } catch (e) {
+    $('usbState').textContent = 'USB bridge not running - start node tools/usb-bridge.mjs';
+    $('usbState').className = 'state warn';
+  }
+}
+
+$('btnUsb').addEventListener('click', function () {
+  usb.on = !usb.on;
+  this.textContent = usb.on ? 'Stop USB Link' : 'USB Link';
+  if (usb.on) {
+    usb.timer = setInterval(usbPoll, 100);
+    usbPoll();
+    logEvent({ text: 'USB sensor link requested', kind: 'info' });
+  } else {
+    clearInterval(usb.timer);
+    usb.timer = null;
+    $('usbState').textContent = 'USB feed stopped';
+    $('usbState').className = 'state';
+  }
+});
+
 $('btnCopy').addEventListener('click', async () => {
   const url = link.phoneURL || phoneUrl(link.code);
   try { await navigator.clipboard.writeText(url); toast('Link copied to clipboard'); }
@@ -91,9 +143,12 @@ $('btnCopy').addEventListener('click', async () => {
 
 /* ---------------- mission log ---------------- */
 function logEvent(ev) {
+  app.events.unshift({ t: ev.t, text: ev.text, kind: ev.kind || 'info' });
+  if (app.events.length > 40) app.events.length = 40;
   const ul = $('log');
   const li = document.createElement('li');
-  li.textContent = 'T+' + ev.t.toFixed(1).padStart(5, '0') + '  ' + ev.text;
+  const evT = typeof ev.t === 'number' ? ev.t : sim.time;
+  li.textContent = 'T+' + evT.toFixed(1).padStart(5, '0') + '  ' + ev.text;
   if (ev.kind === 'good') li.className = 'good';
   else if (ev.kind === 'warn') li.className = 'warn';
   ul.insertBefore(li, ul.firstChild);
@@ -251,7 +306,8 @@ function publishFlightState() {
     vx: sim.vel.x, vy: sim.vel.y, vz: sim.vel.z,
     link: app.linkState,
     hz: app.sensorHz,
-    vehicle: sim.vehicleName
+    vehicle: sim.vehicleName,
+    linkCode: link.code
   };
   // fast path: broadcast only, no localStorage write
   store.set(KEYS.flight, st, { persist: false });
@@ -265,6 +321,7 @@ function publishFlightState() {
   trackAcc += 0.016;
   if (trackAcc > 0.5) {
     trackAcc = 0;
+    store.set(KEYS.events, { items: app.events.slice(0, 40) }, { persist: false });
     const tr = actual.track;
     store.set(KEYS.track, {
       t: tr.t.slice(),
@@ -283,6 +340,20 @@ store.subscribe(KEYS.command, function (cmd) {
   else if (cmd.action === 'reset') resetFlight();
   else if (cmd.action === 'calUpright') $('btnCalUpright').click();
   else if (cmd.action === 'resetGrav') $('btnResetGrav').click();
+  else if (cmd.action === 'manual') {
+    // manual attitude from another screen (the Mission Panel wall)
+    if (cmd.on === false) {
+      app.forceManual = false;
+      app.source = app.sensor ? 'sensor' : 'manual';
+      logEvent({ t: sim.time, text: 'Manual control released - sensor has authority', kind: 'info' });
+    } else {
+      if (cmd.pitch !== undefined) app.manual.pitch = cmd.pitch;
+      if (cmd.heading !== undefined) app.manual.heading = cmd.heading;
+      if (cmd.bank !== undefined) app.manual.bank = cmd.bank;
+      app.forceManual = true;
+      app.source = 'manual';
+    }
+  }
 });
 
 /* a vehicle config changed on another page - apply it here */
@@ -606,7 +677,7 @@ function captureActualFlight() {
   tr.mass.push(sim.mass);
 }
 
-window.__jesko = { sim: sim, app: app, link: link, view: view };
+window.__jesko = { sim: sim, app: app, link: link, view: view, publish: publishFlightState };
 
 logEvent({ t: 0, text: 'Ground station online - awaiting phone link', kind: 'info' });
 requestAnimationFrame(frame);
