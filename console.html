@@ -33,6 +33,8 @@
       <a class="mc-btn" href="panel.html">Panel</a>
     </div>
   </header>
+  <div class="rule-banner" id="ruleBanner"></div>
+
 
   <div class="console-cols">
     <div class="console-col">
@@ -89,6 +91,25 @@
           <input type="file" id="cCfgFile" accept="application/json,.json" hidden>
         </div>
         <div class="vc-status" id="cCfgStatus">Changes here reach every open page instantly.</div>
+      </section>
+      <section class="panel rules-panel">
+        <h2>Flight Rules <em>Advisory Only</em></h2>
+        <div class="rule-list" id="ruleList"></div>
+        <div class="rule-add">
+          <input type="text" id="ruleInput" spellcheck="false"
+                 placeholder="tilt &gt; 25   or   if battery &lt; 20 then CRITICAL">
+          <select id="ruleLevel">
+            <option value="WARNING">WARNING - yellow</option>
+            <option value="CRITICAL">CRITICAL - red</option>
+          </select>
+          <button class="btn small primary" id="ruleAdd">Add Rule</button>
+        </div>
+        <div class="rule-msg" id="ruleMsg"></div>
+        <div class="btn-row">
+          <button class="btn small" id="ruleSave">Save with vehicle config</button>
+          <button class="btn small" id="ruleClear">Remove all</button>
+        </div>
+        <div class="rule-hint">A broken rule raises a banner and a mission log entry. Rules never send a command to the rocket.</div>
       </section>
     </div>
     <div class="console-col console-wide">
