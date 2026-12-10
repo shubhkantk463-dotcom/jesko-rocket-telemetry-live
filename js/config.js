@@ -134,7 +134,9 @@ export class VehicleConfig {
         thrust: this.raw.thrust,
         burnTime: this.raw.burnTime,
         safeTiltLimit: this.raw.safeTiltLimit
-      }
+      },
+      // the flight rules of the operator travel with the vehicle config
+      rules: store.get(KEYS.rules, [])
     };
   }
 
@@ -142,7 +144,7 @@ export class VehicleConfig {
     if (!obj) throw new Error('Empty config file');
     const v = obj.vehicle || obj;
     if (typeof v !== 'object') throw new Error('Config file has no vehicle section');
-    return new VehicleConfig({
+    const cfg = new VehicleConfig({
       name: v.name,
       dryMass: v.dryMass,
       propellantMass: v.propellantMass !== undefined ? v.propellantMass : v.fuelMass,
@@ -150,6 +152,12 @@ export class VehicleConfig {
       burnTime: v.burnTime !== undefined ? v.burnTime : v.burnTimeS,
       safeTiltLimit: v.safeTiltLimit !== undefined ? v.safeTiltLimit : v.safeTiltLimitDeg
     });
+    // rules stored in the file are applied as well
+    const rules = obj.rules || (obj.flightRules);
+    if (Array.isArray(rules)) {
+      try { store.set(KEYS.rules, rules); } catch (e) { /* ignore */ }
+    }
+    return cfg;
   }
 
   /* ---------------- local storage ---------------- */
