@@ -116,6 +116,11 @@ export class Systems {
     pw.busA = 3.4 + (burning ? 2.8 : 0) + (sim.phase === 'flight' ? 0.9 : 0);
     pw.busV = 28.4 - pw.busA * 0.035;
     pw.soc = Math.max(38, pw.soc - dt * 0.012);
+    // an external flight computer reports its own battery state of charge
+    if (typeof sim.battPct === 'number') {
+      pw.soc = Math.max(0, Math.min(100, sim.battPct));
+      pw.busV = 24.2 + 4.6 * (pw.soc / 100);
+    }
     if (!this.insertDone) {
       pw.solar = 0;
       pw.solarState = 'STOWED';
