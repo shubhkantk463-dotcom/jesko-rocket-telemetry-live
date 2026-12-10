@@ -29,6 +29,7 @@ CSS and JavaScript, and it runs from a static host.
 | Mission control | Trajectory and orbit, telemetry, propulsion, power, thermal, communication, navigation and guidance, weather, range safety, GO/NO-GO checklist, alarms and command history |
 | Predicted flight | OpenRocket CSV upload, automatic column detection, predicted-vs-recorded overlay charts, apogee and max-speed comparison in percent |
 | Ground segment | The hardware, the software stack and the team roles behind every panel, written out in full |
+| Flight rules | Operator written limits (`tilt > 25`, `battery < 20`, packet stall) with yellow / red levels, on-off switches, a banner and a mission log entry - advisory only, never a command |
 
 ---
 
@@ -132,7 +133,36 @@ at the fake data test.
 
 ---
 
-## 5. Vehicle configuration
+## 5. Flight rules
+
+The operator writes his own limits in plain words. A broken rule raises a
+banner across the top of the screen and writes an entry into the mission log
+(and into the alarm list on the mission control wall).
+
+| Rule | Meaning |
+|---|---|
+| `tilt > 25` | warning when the vehicle leans past 25 degrees |
+| `battery < 20` | critical when the battery drops below 20 % |
+| `if packets 1.5 seconds stop then CRITICAL` | critical when the flight computer goes quiet for 1.5 s |
+| `phase == flight` | warning while the vehicle is in the flight phase |
+
+- **Two levels** - WARNING (yellow) or CRITICAL (red). Click the badge of a
+  rule to switch between them.
+- **Every rule can be switched off** with its ON/OFF toggle, without deleting
+  it.
+- **The rules travel with the vehicle config.** *Save with vehicle config*
+  stores them in the browser and the exported JSON file carries the `rules`
+  array, so a flown profile is handed over as a single file.
+- **Advisory only** - a rule never sends a command to the rocket. It watches
+  the published flight state and reports.
+
+Metrics a rule can talk about: tilt, roll, pitch, heading, altitude,
+velocity, vertical speed, g-load, propellant, battery, apogee, downrange, bad
+packets, packet stall, phase and link.
+
+---
+
+## 6. Vehicle configuration
 
 `js/config.js` holds the single source of truth for the rocket. The
 **Vehicle Config** panel lets you set the vehicle name, dry mass, propellant
@@ -157,7 +187,7 @@ Two sample configurations ship in `configs/`:
 
 ---
 
-## 6. How it is built
+## 7. How it is built
 
 ```
 index.html · console.html · phone.html · panel.html
@@ -168,6 +198,8 @@ index.html · console.html · phone.html · panel.html
         ├── js/panel.js     mission panel: mirrors the flight state, sends commands
         ├── js/serial.js    Web Serial flight computer link and CSV parser
         ├── js/serial-panel.js  connect / baud / fake data controls
+        ├── js/rules.js      flight rules: parser, metrics, warning engine
+        ├── js/rules-panel.js  rule editor, level switches and banner
         │
         ├── js/sim.js       flight dynamics (mass, thrust, drag, phases, tilt limit)
         ├── js/systems.js   propulsion, power, thermal, comms, nav, weather, range safety
@@ -188,12 +220,13 @@ index.html · console.html · phone.html · panel.html
 | `css/panel.css` | NASA-panel colour theme for the mission panel |
 | `tools/usb-bridge.mjs` | USB / ADB bridge that republishes the phone sensors locally |
 | `js/serial.js` | Web Serial flight computer link, CSV parser, bad packet counter |
+| `js/rules.js` | Flight rules: rule parser, metrics and the warning engine |
 | `js/vendor/three-gz.js` | three.js r160 module build, gzip and base64 encoded, decoded in the browser so the repository stays small and the site runs with no CDN |
 | `server.js` | Optional local server with a QR code for the phone on the same Wi-Fi |
 
 ---
 
-## 7. Predicted flight
+## 8. Predicted flight
 
 Load a simulation CSV exported from OpenRocket and compare it with the flight
 that really happened.
@@ -211,7 +244,7 @@ that really happened.
 
 ---
 
-## 8. Running it locally
+## 9. Running it locally
 
 ```bash
 # any static server works
@@ -228,6 +261,6 @@ Chrome block motion sensors on plain `http://` origins.
 
 ---
 
-## 9. License
+## 10. License
 
 MIT. Do whatever you like with it, but keep the credit.
