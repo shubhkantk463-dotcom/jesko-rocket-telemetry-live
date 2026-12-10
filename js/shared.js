@@ -102,6 +102,8 @@ export const KEYS = {
   events: 'flight.events',
   serial: 'flight.serial',
   serialStatus: 'flight.serial.status',
+  rules: 'flight.rules',
+  violations: 'flight.violations',
   command: 'command'
 };
 
