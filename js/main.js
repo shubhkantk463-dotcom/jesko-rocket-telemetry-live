@@ -6,6 +6,7 @@ import { drawADI, Chart, makeQR } from './hud.js';
 import { VehicleConfig, DEFAULT_CONFIG, PRESETS } from './config.js';
 import { store, KEYS } from './shared.js';
 import { mountSerialPanel } from './serial-panel.js';
+import { mountRulesPanel } from './rules-panel.js';
 import { STALE_MS } from './serial.js';
 
 const $ = id => document.getElementById(id);
@@ -312,7 +313,7 @@ function publishFlightState() {
     link: app.linkState,
     hz: app.sensorHz,
     vehicle: sim.vehicleName,
-    fc: { state: app.serialStatus.state || 'idle', baud: app.serialStatus.baud || 0, good: app.serialStatus.good || 0, bad: app.serialStatus.bad || 0 },
+    fc: { state: app.serialStatus.state || 'idle', baud: app.serialStatus.baud || 0, good: app.serialStatus.good || 0, bad: app.serialStatus.bad || 0, lastAt: app.serialStatus.lastAt || 0 },
     battPct: sim.battPct,
     linkCode: link.code
   };
@@ -705,6 +706,21 @@ function captureActualFlight() {
 }
 
 mountSerialPanel();
+
+mountRulesPanel({
+  onBreak: function (v) {
+    const now = (typeof v.value === 'number') ? v.value.toFixed(1) : v.value;
+    logEvent({ t: sim.time, text: 'FLIGHT RULE ' + v.level + ' - ' + v.text + ' (now ' + now + ')', kind: v.level === 'CRITICAL' ? 'warn' : 'info' });
+    toast('Flight rule broken - ' + v.text);
+  },
+  onClear: function (v) {
+    logEvent({ t: sim.time, text: 'Flight rule cleared - ' + v.text, kind: 'good' });
+  },
+  onSave: function () {
+    vehicle.save();
+    toast('Flight rules saved with the vehicle config');
+  }
+});
 
 window.__jesko = { sim: sim, app: app, link: link, view: view, publish: publishFlightState };
 
