@@ -94,6 +94,8 @@ export class FlightSim {
     this.maxSpeed = 0;
     this._lowFuelWarned = false;
     this._burnStart = undefined;
+    this.battPct = undefined;
+    this._lastExternalT = undefined;
     this.tilt = 0;
     this.tiltAlarm = false;
     this._tiltAcc = 0;
@@ -187,6 +189,65 @@ export class FlightSim {
     return this.events.splice(0, this.events.length);
   }
 
+  /**
+   * Apply an external flight-computer reading (Web Serial).
+   * r = { t, alt, vel, pitch, roll, yaw, batt } - the vehicle is placed
+   * from the reading instead of the internal dynamics, so the 3D model,
+   * the strip charts and every subsystem panel show the real vehicle.
+   */
+  applyExternal(r) {
+    if (!r) return;
+    this.time = r.t;
+    this.battPct = r.batt;
+
+    // nose direction from pitch / yaw, bank about the nose
+    sphericalAxis(r.pitch, r.yaw, this._axis);
+    this._x.set(0, 1, 0).cross(this._axis);
+    if (this._x.lengthSq() < 1e-6) this._x.set(1, 0, 0);
+    this._x.normalize();
+    this._z.copy(this._x).cross(this._axis).normalize();
+    this._m.makeBasis(this._x, this._axis, this._z);
+    this.cmdQuat.setFromRotationMatrix(this._m);
+    if (r.roll) {
+      this._qr.setFromAxisAngle(BODY_Y, r.roll * DEG);
+      this.cmdQuat.multiply(this._qr);
+    }
+    this.quat.copy(this.cmdQuat);
+    this.axis.set(0, 1, 0).applyQuaternion(this.quat);
+
+    // horizontal travel comes from the heading, altitude from the reading
+    const dt = (this._lastExternalT === undefined) ? 0 : Math.max(0, Math.min(0.5, r.t - this._lastExternalT));
+    this._lastExternalT = r.t;
+    if (dt > 0) {
+      const horiz = Math.cos(r.pitch * DEG) * r.vel;
+      this.pos.x += (Math.sin(r.yaw * DEG) * horiz * dt) / METERS_PER_UNIT;
+      this.pos.z += (-Math.cos(r.yaw * DEG) * horiz * dt) / METERS_PER_UNIT;
+    }
+    this.pos.y = r.alt / METERS_PER_UNIT;
+    this.vel.copy(this.axis).multiplyScalar(r.vel);
+    this.maxSpeed = Math.max(this.maxSpeed, r.vel);
+    if (r.alt > this.maxAlt) this.maxAlt = r.alt;
+    this.apogee = Math.max(this.apogee, r.alt);
+    this.downrange = Math.hypot(this.pos.x, this.pos.z) * METERS_PER_UNIT;
+
+    this.elev = r.pitch;
+    this.bank = r.roll;
+    this.heading = ((r.yaw % 360) + 360) % 360;
+    this.yawRate = 0;
+    this.tilt = Math.acos(Math.max(-1, Math.min(1, this.axis.y))) * 180 / Math.PI;
+    this.gLoad = 1;
+    this.thrustN = 0;
+    if (this.phase === 'idle' || this.phase === 'countdown') this.phase = 'flight';
+
+    this._pathAcc += 0.05;
+    if (this._pathAcc > 0.04) {
+      this._pathAcc = 0;
+      if (this.path.length < 9000) {
+        this.path.push(this.pos.x, this.pos.y, this.pos.z);
+        this.trailDirty = true;
+      }
+    }
+  }
   step(h) {
     const cfg = this.cfg;
     if (this.phase === 'idle' || this.phase === 'countdown' || this.phase === 'landed' || this.phase === 'crashed') {
