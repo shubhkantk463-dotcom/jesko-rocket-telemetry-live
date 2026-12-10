@@ -5,6 +5,8 @@ import { Link } from './link.js';
 import { drawADI, Chart, makeQR } from './hud.js';
 import { VehicleConfig, DEFAULT_CONFIG, PRESETS } from './config.js';
 import { store, KEYS } from './shared.js';
+import { mountSerialPanel } from './serial-panel.js';
+import { STALE_MS } from './serial.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -28,6 +30,9 @@ const app = {
   simSensor: false, simT: 0,
   lastSeq: -1, rateCount: 0, rateStart: 0,
   linkState: 'local',
+  serialReading: null,
+  serialActive: false,
+  serialStatus: { state: 'idle', good: 0, bad: 0, baud: 115200 },
   events: []
 };
 
@@ -307,6 +312,8 @@ function publishFlightState() {
     link: app.linkState,
     hz: app.sensorHz,
     vehicle: sim.vehicleName,
+    fc: { state: app.serialStatus.state || 'idle', baud: app.serialStatus.baud || 0, good: app.serialStatus.good || 0, bad: app.serialStatus.bad || 0 },
+    battPct: sim.battPct,
     linkCode: link.code
   };
   // fast path: broadcast only, no localStorage write
@@ -356,6 +363,9 @@ store.subscribe(KEYS.command, function (cmd) {
   }
 });
 
+/* external flight computer (Web Serial) */
+store.subscribe(KEYS.serial, function (r) { if (r) app.serialReading = r; });
+store.subscribe(KEYS.serialStatus, function (s) { if (s) app.serialStatus = s; });
 /* a vehicle config changed on another page - apply it here */
 VehicleConfig.onChange(function (cfg) {
   if (!cfg) return;
@@ -381,9 +391,26 @@ function frame(now) {
   if (app.source === 'sensor' && app.sensor) cmd = cmdFromSensor(app.sensor);
   else cmd = cmdFromManual();
 
-  const evs = sim.update(dt, cmd);
-  sim.lastEvents = evs;
-  evs.forEach(logEvent);
+  // an external flight computer (Web Serial) drives the vehicle while its
+  // data is fresh; the internal model takes over again when the line goes
+  // quiet, so nothing is ever frozen on a stale reading
+  const serialFresh = app.serialReading && (Date.now() - app.serialReading.ts < STALE_MS);
+  if (serialFresh) {
+    if (!app.serialActive) {
+      logEvent({ t: sim.time, text: 'Flight computer online - external telemetry has control', kind: 'good' });
+    }
+    app.serialActive = true;
+    sim.applyExternal(app.serialReading);
+    sim.lastEvents = [];
+  } else {
+    if (app.serialActive) {
+      app.serialActive = false;
+      logEvent({ t: sim.time, text: 'Flight computer data lost - internal model back in control', kind: 'warn' });
+    }
+    const evs = sim.update(dt, cmd);
+    sim.lastEvents = evs;
+    evs.forEach(logEvent);
+  }
 
   if (sim.phase === 'countdown') {
     const n = Math.ceil(sim.countdown);
@@ -676,6 +703,8 @@ function captureActualFlight() {
   tr.thrust.push(sim.thrustN);
   tr.mass.push(sim.mass);
 }
+
+mountSerialPanel();
 
 window.__jesko = { sim: sim, app: app, link: link, view: view, publish: publishFlightState };
 
