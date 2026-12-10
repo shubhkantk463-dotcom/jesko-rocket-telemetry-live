@@ -32,7 +32,10 @@ const remote = {
   phase: 'idle', time: 0, altitude: 0, speed: 0, vspeed: 0,
   elev: 90, bank: 0, heading: 0, yawRate: 0, gLoad: 1, q: 0,
   fuelPct: 1, thrustN: 0, mass: 180, downrange: 0, apogee: 0, maxAlt: 0,
+  fc: { state: 'idle', baud: 0, good: 0, bad: 0 },
   tilt: 0, tiltAlarm: false, lastEvents: [],
+  fuel: vehicle.propellantMass,
+  axis: { x: 0, y: 1, z: 0 },
   pos: { x: 0, y: 0, z: 0 },
   vel: { x: 0, y: 0, z: 0 },
   path: [],
@@ -71,6 +74,8 @@ function applyFlightState(st) {
   remote.gLoad = st.g || 1;
   remote.q = st.q || 0;
   remote.fuelPct = st.fuelPct === undefined ? 1 : st.fuelPct;
+  if (st.battPct !== undefined) remote.battPct = st.battPct;
+  if (st.fc) remote.fc = st.fc;
   remote.thrustN = st.thrust || 0;
   remote.mass = st.mass || 180;
   remote.downrange = st.downrange || 0;
@@ -79,6 +84,13 @@ function applyFlightState(st) {
   remote.tilt = st.tilt || 0;
   remote.tiltAlarm = !!st.tiltAlarm;
   remote.pos.x = st.px || 0; remote.pos.y = st.py || 0; remote.pos.z = st.pz || 0;
+  remote.fuel = remote.fuelPct * remote.cfg.fuelMass;
+  // nose direction, used by the navigation and guidance panel
+  const e = (remote.elev || 90) * Math.PI / 180;
+  const a = (remote.heading || 0) * Math.PI / 180;
+  remote.axis.x = Math.cos(e) * Math.sin(a);
+  remote.axis.y = Math.sin(e);
+  remote.axis.z = -Math.cos(e) * Math.cos(a);
   remote.vel.x = st.vx || 0; remote.vel.y = st.vy || 0; remote.vel.z = st.vz || 0;
 
   const t = remote.time;
@@ -101,6 +113,18 @@ function applyFlightState(st) {
   setText('cMass', Math.round(remote.mass) + ' kg');
   setText('cThrust', Math.round(remote.thrustN) + ' N');
   setText('cTilt', remote.tilt.toFixed(1) + '\u00b0');
+  // the Telemetry panel of the wall follows the same numbers
+  setText('tmAlt', remote.altitude.toFixed(1) + ' m');
+  setText('tmVel', remote.speed.toFixed(1) + ' m/s');
+  setText('tmVs', remote.vspeed.toFixed(1) + ' m/s');
+  setText('tmG', remote.gLoad.toFixed(2) + ' g');
+  setText('tmQ', Math.round(remote.q) + ' Pa');
+  setText('tmFuel', Math.round(remote.fuelPct * 100) + ' %');
+  setText('tmRoll', remote.bank.toFixed(1) + '\u00b0');
+  setText('tmPitch', remote.elev.toFixed(1) + '\u00b0');
+  setText('tmYaw', String(Math.round(remote.heading)).padStart(3, '0') + '\u00b0');
+  setText('tmFc', (remote.fc && remote.fc.state ? remote.fc.state : 'idle').toUpperCase());
+  setText('tmBatt', (remote.battPct === undefined ? '-' : Math.round(remote.battPct) + ' %'));
 
   if (lastPhase !== remote.phase) {
     lastPhase = remote.phase;
