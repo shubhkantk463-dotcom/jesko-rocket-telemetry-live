@@ -90,7 +90,49 @@ from it exactly like the wireless link.
 
 ---
 
-## 4. Vehicle configuration
+## 4. Flight computer over Web Serial
+
+The ground station can fly a real rocket: plug the flight computer into the
+laptop with a USB cable, press **Connect Flight Computer** and the telemetry
+arrives over the Web Serial API (Chrome or Edge on a laptop).
+
+The flight computer sends one CSV line per reading:
+
+```
+t,alt,vel,pitch,roll,yaw,batt
+12.50,148.20,91.70,71.40,-2.60,183.50,97.20
+```
+
+| Field | Meaning |
+|---|---|
+| `t` | mission elapsed time (s) |
+| `alt` | altitude above the pad (m) |
+| `vel` | speed (m/s) |
+| `pitch` | nose elevation above the horizon (deg) |
+| `roll` | bank angle (deg) |
+| `yaw` | heading (deg) |
+| `batt` | battery state of charge (%) |
+
+- **Baud rate** is a drop-down next to the connect button (9600 - 921600).
+- **Every reading goes straight into the 3D vehicle** and into the attitude,
+  flight data, propulsion, power, navigation and telemetry panels, on every
+  screen at once.
+- **Bad packets are ignored.** A line with the wrong number of fields, an
+  empty field, a value that is not a number or a battery value out of range
+  never reaches the simulation - it is counted in the **Bad packets** counter.
+- **No data for 1.5 s** and the panel says **Reconnecting** while the link
+  tries to open the port again.
+- **Test with fake serial data** starts a synthetic flight computer that
+  streams the same format, so the whole path can be checked without any
+  hardware. **Inject bad line** adds one malformed line to watch the bad
+  packet counter work.
+
+If the browser has no Web Serial support the panel says so plainly and points
+at the fake data test.
+
+---
+
+## 5. Vehicle configuration
 
 `js/config.js` holds the single source of truth for the rocket. The
 **Vehicle Config** panel lets you set the vehicle name, dry mass, propellant
@@ -115,7 +157,7 @@ Two sample configurations ship in `configs/`:
 
 ---
 
-## 5. How it is built
+## 6. How it is built
 
 ```
 index.html · console.html · phone.html · panel.html
@@ -124,6 +166,8 @@ index.html · console.html · phone.html · panel.html
         ├── js/console.js   mission control wall: panels, config, predicted flight
         ├── js/phone.js     sensor page: attitude ball, pairing, commands
         ├── js/panel.js     mission panel: mirrors the flight state, sends commands
+        ├── js/serial.js    Web Serial flight computer link and CSV parser
+        ├── js/serial-panel.js  connect / baud / fake data controls
         │
         ├── js/sim.js       flight dynamics (mass, thrust, drag, phases, tilt limit)
         ├── js/systems.js   propulsion, power, thermal, comms, nav, weather, range safety
@@ -143,12 +187,13 @@ index.html · console.html · phone.html · panel.html
 | `css/phone.css` | Phone page layout |
 | `css/panel.css` | NASA-panel colour theme for the mission panel |
 | `tools/usb-bridge.mjs` | USB / ADB bridge that republishes the phone sensors locally |
+| `js/serial.js` | Web Serial flight computer link, CSV parser, bad packet counter |
 | `js/vendor/three-gz.js` | three.js r160 module build, gzip and base64 encoded, decoded in the browser so the repository stays small and the site runs with no CDN |
 | `server.js` | Optional local server with a QR code for the phone on the same Wi-Fi |
 
 ---
 
-## 6. Predicted flight
+## 7. Predicted flight
 
 Load a simulation CSV exported from OpenRocket and compare it with the flight
 that really happened.
@@ -166,7 +211,7 @@ that really happened.
 
 ---
 
-## 7. Running it locally
+## 8. Running it locally
 
 ```bash
 # any static server works
@@ -183,6 +228,6 @@ Chrome block motion sensors on plain `http://` origins.
 
 ---
 
-## 8. License
+## 9. License
 
 MIT. Do whatever you like with it, but keep the credit.
