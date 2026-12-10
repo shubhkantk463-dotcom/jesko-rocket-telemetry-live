@@ -100,6 +100,8 @@ export const KEYS = {
   track: 'flight.track',
   path: 'flight.path',
   events: 'flight.events',
+  serial: 'flight.serial',
+  serialStatus: 'flight.serial.status',
   command: 'command'
 };
 
