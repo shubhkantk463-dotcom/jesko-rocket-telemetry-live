@@ -33,6 +33,8 @@
       <div class="chip"><span class="k">FC</span><span class="v" id="fcChip">IDLE</span></div>
     </div>
   </header>
+  <div class="rule-banner" id="ruleBanner"></div>
+
   <main class="grid">
     <aside class="col left">
       <section class="panel">
@@ -92,6 +94,25 @@
           <label class="tog"><input type="checkbox" id="tgGrid" checked><span>Grid</span></label>
           <label class="tog"><input type="checkbox" id="tgManual"><span>Manual</span></label>
         </div>
+      </section>
+      <section class="panel rules-panel">
+        <h2>Flight Rules <em>Advisory Only</em></h2>
+        <div class="rule-list" id="ruleList"></div>
+        <div class="rule-add">
+          <input type="text" id="ruleInput" spellcheck="false"
+                 placeholder="tilt &gt; 25   or   if battery &lt; 20 then CRITICAL">
+          <select id="ruleLevel">
+            <option value="WARNING">WARNING - yellow</option>
+            <option value="CRITICAL">CRITICAL - red</option>
+          </select>
+          <button class="btn small primary" id="ruleAdd">Add Rule</button>
+        </div>
+        <div class="rule-msg" id="ruleMsg"></div>
+        <div class="btn-row">
+          <button class="btn small" id="ruleSave">Save with vehicle config</button>
+          <button class="btn small" id="ruleClear">Remove all</button>
+        </div>
+        <div class="rule-hint">A broken rule raises a banner and a mission log entry. Rules never send a command to the rocket.</div>
       </section>
     </aside>
     <section class="stage">
