@@ -9,6 +9,7 @@ import { sphericalAxis } from './sim.js';
 import { drawADI, Chart, makeQR } from './hud.js';
 import { store, KEYS } from './shared.js';
 import { mountSerialPanel } from './serial-panel.js';
+import { mountRulesPanel } from './rules-panel.js';
 
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180;
@@ -283,6 +284,15 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 mountSerialPanel();
+
+mountRulesPanel({
+  onBreak: function (v) {
+    toast('Flight rule broken - ' + v.text);
+  },
+  onSave: function () {
+    toast('Flight rules saved with the vehicle config');
+  }
+});
 
 window.__panel = {
   get state() { return st; },
