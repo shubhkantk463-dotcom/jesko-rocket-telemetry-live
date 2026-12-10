@@ -30,6 +30,7 @@
       <div class="chip"><span class="k">PHASE</span><span class="v accent" id="phaseChip">STANDBY</span></div>
       <div class="chip"><span class="k">LINK</span><span class="v" id="linkChip">LOCAL</span></div>
       <div class="chip"><span class="k">FPS</span><span class="v" id="fps">60</span></div>
+      <div class="chip"><span class="k">FC</span><span class="v" id="fcChip">IDLE</span></div>
     </div>
   </header>
   <main class="grid">
@@ -175,6 +176,26 @@
       </div>
     </section>
     <aside class="col right">
+      <section class="panel fc-panel">
+        <h2>Flight Computer <em>Web Serial</em></h2>
+        <div class="fc-top">
+          <button class="btn primary" id="fcConnect">Connect Flight Computer</button>
+          <select class="fc-baud" id="fcBaud" title="Baud rate"></select>
+        </div>
+        <div class="fc-state" id="fcState">Ready - no flight computer connected</div>
+        <div class="fc-msg" id="fcMsg"></div>
+        <div class="mini-grid fc-mini">
+          <div class="mini"><span>Packets</span><b id="fcGood">0</b></div>
+          <div class="mini"><span>Bad packets</span><b id="fcBad">0</b></div>
+        </div>
+        <div class="fc-last"><span>Last packet</span><b id="fcLast">-</b></div>
+        <div class="fc-example" id="fcExample"></div>
+        <div class="btn-row">
+          <button class="btn small" id="fcFake">Test with fake serial data</button>
+          <button class="btn small" id="fcBadLine">Inject bad line</button>
+          <button class="btn small" id="fcDisconnect">Disconnect</button>
+        </div>
+      </section>
       <section class="panel">
         <h2>Sensor Link <em>Pair Device</em></h2>
         <div class="qr-row">
