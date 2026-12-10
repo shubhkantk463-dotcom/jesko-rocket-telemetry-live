@@ -8,6 +8,7 @@ import { createScene } from './scene.js';
 import { sphericalAxis } from './sim.js';
 import { drawADI, Chart, makeQR } from './hud.js';
 import { store, KEYS } from './shared.js';
+import { mountSerialPanel } from './serial-panel.js';
 
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180;
@@ -280,6 +281,8 @@ function frame(now) {
 }
 
 requestAnimationFrame(frame);
+
+mountSerialPanel();
 
 window.__panel = {
   get state() { return st; },
