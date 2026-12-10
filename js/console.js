@@ -12,6 +12,7 @@ import { Systems } from './systems.js';
 import { Panels } from './panels.js';
 import { parseCSV, detectColumns, buildTrack, compareTracks, DualChart } from './predicted.js';
 import { Chart } from './hud.js';
+import { mountRulesPanel } from './rules-panel.js';
 
 const $ = id => document.getElementById(id);
 
@@ -430,3 +431,18 @@ window.addEventListener('resize', function () {
 });
 
 refreshPredicted();
+
+mountRulesPanel({
+  onBreak: function (v) {
+    const now = (typeof v.value === 'number') ? v.value.toFixed(1) : v.value;
+    systems.alarm('rule-' + v.id, 'Flight rule ' + v.level + ' - ' + v.text + ' (now ' + now + ')', v.level === 'CRITICAL' ? 'red' : 'warn');
+  },
+  onClear: function (v) {
+    systems.clearAlarm('rule-' + v.id);
+  },
+  onSave: function () {
+    const v = new VehicleConfig(cfgRead());
+    v.save();
+    $('cCfgStatus').textContent = 'Flight rules saved with the vehicle config.';
+  }
+});
