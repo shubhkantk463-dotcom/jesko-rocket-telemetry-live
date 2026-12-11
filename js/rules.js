@@ -18,6 +18,14 @@
 import { store, KEYS } from './shared.js';
 
 export const LEVELS = { WARNING: 'yellow', CRITICAL: 'red' };
+/* ready made rules - one click in the panel */
+export const PRESET_RULES = [
+  { text: 'tilt > 25', level: 'WARNING' },
+  { text: 'battery < 20', level: 'CRITICAL' },
+  { text: 'if packets 1.5 seconds stop then CRITICAL', level: 'CRITICAL' },
+  { text: 'altitude > 5', level: 'WARNING' }
+];
+
 export const DEFAULT_LEVEL = 'WARNING';
 
 /* the metrics a rule can talk about */
