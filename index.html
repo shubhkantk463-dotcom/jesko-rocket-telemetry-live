@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#04070f">
 <title>Flight Telemetry - JESKO Flight Dynamics</title>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/report.css">
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/vendor/peerjs.min.js"></script>
 </head>
@@ -251,6 +252,13 @@
           <button class="btn small" id="btnSim">Simulate Sensor</button>
         </div>
       </section>
+      <section class="panel report-panel">
+        <h2>Flight Report <em>One Page</em></h2>
+        <div class="btn-row">
+          <button class="btn primary" id="btnFlightReport">Generate Flight Report</button>
+        </div>
+        <div class="fc-state" id="reportState">Fly first, then make the one page report.</div>
+      </section>
       <section class="panel grow">
         <h2>Mission Log</h2>
         <ul class="log" id="log"></ul>
@@ -264,6 +272,7 @@
     <div class="chart-box"><span class="ct">Accelerometer Load</span><canvas id="chartG" width="640" height="130"></canvas></div>
   </footer>
 </div>
+<div class="report-root" id="flightReport"></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
