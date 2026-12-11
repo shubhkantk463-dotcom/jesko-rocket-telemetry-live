@@ -8,6 +8,13 @@ import { store, KEYS } from './shared.js';
 import { mountSerialPanel } from './serial-panel.js';
 import { mountRulesPanel } from './rules-panel.js';
 import { mountFlightReport } from './flight-report.js';
+import { TelemetryModel, modelValue, hasValue, MODEL_FIELDS, MODEL_FIELD_LABELS } from './adapters/model.js';
+import { DeviceAdapterSystem, SOURCES } from './adapters/adapter.js';
+import { PhoneTransport } from './adapters/transports/phone.js';
+import { SimulatorTransport } from './adapters/transports/simulator.js';
+import { SerialTransport } from './adapters/transports/serial.js';
+import { CsvReplayTransport } from './adapters/transports/csv-replay.js';
+import './adapters/index.js';
 import { STALE_MS } from './serial.js';
 
 const $ = id => document.getElementById(id);
@@ -43,11 +50,103 @@ const chartAlt = new Chart($('chartAlt'), { color: '#4fe3a4', fill: 'rgba(79,227
 const chartG = new Chart($('chartG'), { color: '#ffb648', fill: 'rgba(255,182,72,0.12)', min: 0, max: 4, autoMax: true, label: 'g' });
 const chartSensor = new Chart($('sensorChart'), { color: '#9d7bff', fill: 'rgba(157,123,255,0.14)', min: 0, max: 180, autoMax: true, label: 'deg' });
 
+/* ---------------- device adapter system ----------------
+ * Every device speaks its own language. The transports bring the data in,
+ * the parsers translate it into the common data model and the panels read
+ * that model - no panel talks to a parser directly.
+ */
+const telemetry = new TelemetryModel();
+
+const phoneTransport = new PhoneTransport({
+  onFrame: function (raw) { adapter.feed(raw, 'phone'); }
+});
+const serialTransport = new SerialTransport({
+  staleMs: STALE_MS,
+  onFrame: function (raw) { adapter.feed(raw, 'serial'); }
+});
+const simulatorTransport = new SimulatorTransport({
+  provide: function () { return simulatorFrame(); }
+});
+const csvTransport = new CsvReplayTransport({
+  onFrame: function (raw) { adapter.feed(raw, 'csv'); },
+  readTime: function (line) { return timeOfLine(line); }
+});
+
+const adapter = new DeviceAdapterSystem({
+  model: telemetry,
+  source: 'phone',
+  parser: 'auto',
+  physics: function () { return physicsFrame(); },
+  onStatus: function (s) {
+    const el = $('daStatus');
+    if (el) el.textContent = s.text;
+  }
+});
+adapter.addSource(phoneTransport);
+adapter.addSource(serialTransport);
+adapter.addSource(csvTransport);
+adapter.addSource(simulatorTransport);
+
+/* the vehicle itself - the values every source shares */
+function physicsFrame() {
+  return {
+    t: sim.time,
+    alt_m: sim.altitude,
+    vel_ms: sim.speed,
+    pitch: sim.elev,
+    roll: sim.bank,
+    yaw: sim.heading,
+    state: sim.phase,
+    extra: {
+      vspeed_ms: sim.vspeed,
+      gload: sim.gLoad,
+      thrust_n: sim.thrustN,
+      mass_kg: sim.mass,
+      fuel_pct: sim.fuelPct,
+      apogee_m: sim.apogee,
+      downrange_m: sim.downrange,
+      q_pa: sim.q,
+      tilt_deg: sim.tilt,
+      yaw_rate_dps: sim.yawRate
+    }
+  };
+}
+
+/* the simulator is a device too: it hands its state over as a raw frame */
+function simulatorFrame() {
+  return {
+    t: sim.time,
+    alt_m: sim.altitude,
+    vel_ms: sim.speed,
+    pitch: sim.elev,
+    roll: sim.bank,
+    yaw: sim.heading,
+    state: sim.phase
+  };
+}
+
+/* the time of a raw line, used by the CSV replay to keep the timing */
+function timeOfLine(line) {
+  const parser = adapter.parserFor(line, 'csv');
+  if (!parser) return null;
+  let res = null;
+  try { res = parser.parse(line, csvHeader()); } catch (e) { return null; }
+  if (!res || !res.sample || res.sample.t === null) return null;
+  return res.sample.t;
+}
+
+function csvHeader() {
+  const h = adapter.headers.csv;
+  return h ? h.split(',') : null;
+}
+
 /* ---------------- link ---------------- */
 function applySensor(msg) {
   if (msg.seq !== undefined && msg.seq === app.lastSeq) return;
   app.lastSeq = msg.seq;
   app.sensor = msg;
+  /* the phone is one of the data sources - it goes through the adapter */
+  phoneTransport.push(msg);
   if (!app.forceManual) app.source = 'sensor';
   app.rateCount++;
   const now = performance.now();
@@ -377,7 +476,7 @@ VehicleConfig.onChange(function (cfg) {
 
 /* ---------------- main loop ---------------- */
 let last = performance.now();
-let uiAcc = 0, chartAcc = 0, stateAcc = 0, recAcc = 0;
+let uiAcc = 0, chartAcc = 0, stateAcc = 0, recAcc = 0, daAcc = 0;
 let fpsAcc = 0, fpsFrames = 0;
 function frame(now) {
   const rawDt = Math.min(0.05, (now - last) / 1000);
@@ -396,8 +495,13 @@ function frame(now) {
   // an external flight computer (Web Serial) drives the vehicle while its
   // data is fresh; the internal model takes over again when the line goes
   // quiet, so nothing is ever frozen on a stale reading
+  /* a CSV replay flies the recorded flight, exactly like a flight computer */
+  const csvReading = (adapter.activeId === 'csv' && csvTransport.playing) ? adapter.readingOf('csv') : null;
   const serialFresh = app.serialReading && (Date.now() - app.serialReading.ts < STALE_MS);
-  if (serialFresh) {
+  if (csvReading) {
+    sim.applyExternal(csvReading);
+    sim.lastEvents = [];
+  } else if (serialFresh) {
     if (!app.serialActive) {
       logEvent({ t: sim.time, text: 'Flight computer online - external telemetry has control', kind: 'good' });
     }
@@ -442,6 +546,9 @@ function frame(now) {
 
   publishFlightState();
 
+  /* one common model for every panel */
+  adapter.tick();
+
   uiAcc += rawDt; chartAcc += rawDt; stateAcc += rawDt; recAcc += rawDt;
 
   if (uiAcc > 0.07) { uiAcc = 0; updateUI(); }
@@ -452,6 +559,9 @@ function frame(now) {
     chartG.push(sim.gLoad); chartG.draw();
     chartSensor.push(app.sensor ? (app.sensor.elev || 0) : 0); chartSensor.draw();
   }
+  daAcc += rawDt;
+  if (daAcc > 0.5) { daAcc = 0; renderAdapterFields(); }
+
   if (stateAcc > 0.1) {
     stateAcc = 0;
     link.send({
@@ -474,6 +584,9 @@ function frame(now) {
 
 function updateUI() {
   const t = sim.time;
+  /* every panel reads the common data model */
+  const m = telemetry.get();
+  const x = m.extra || {};
   const mm = String(Math.floor(t / 60)).padStart(2, '0');
   const ss = (t % 60).toFixed(1).padStart(4, '0');
   $('clock').textContent = mm + ':' + ss;
@@ -481,33 +594,32 @@ function updateUI() {
   $('hudPhase').textContent = sim.phase.toUpperCase();
   $('hudAlt').textContent = Math.round(sim.altitude);
 
-  $('angleBig').innerHTML = sim.elev.toFixed(1) + '&deg;';
-  $('mPitch').textContent = (90 - sim.elev).toFixed(1) + '\u00b0';
-  $('mRoll').textContent = sim.bank.toFixed(1) + '\u00b0';
-  $('mHdg').textContent = String(Math.round(sim.heading)).padStart(3, '0') + '\u00b0';
-  $('mYawRate').textContent = sim.yawRate.toFixed(1) + '\u00b0/s';
+  $('angleBig').innerHTML = modelValue(m.pitch, 1) + '&deg;';
+  $('mPitch').textContent = modelValue(90 - m.pitch, 1) + (hasValue(m.pitch) ? '\u00b0' : '');
+  $('mRoll').textContent = modelValue(m.roll, 1) + (hasValue(m.roll) ? '\u00b0' : '');
+  $('mHdg').textContent = (hasValue(m.yaw) ? String(Math.round(m.yaw)).padStart(3, '0') : 'N/A') + (hasValue(m.yaw) ? '\u00b0' : '');
+  $('mYawRate').textContent = modelValue(x.yaw_rate_dps, 1) + (hasValue(x.yaw_rate_dps) ? '\u00b0/s' : '');
 
-  $('sAlt').textContent = sim.altitude.toFixed(1);
-  $('sVel').textContent = sim.speed.toFixed(1);
-  $('sVs').textContent = sim.vspeed.toFixed(1);
-  $('sG').textContent = sim.gLoad.toFixed(2);
-  $('sThrust').textContent = Math.round(sim.thrustN);
-  $('sMass').textContent = Math.round(sim.mass);
-  $('sApo').textContent = Math.round(sim.apogee);
-  $('sDown').textContent = Math.round(sim.downrange);
-  $('sQ').textContent = Math.round(sim.q);
+  $('sAlt').textContent = modelValue(m.alt_m, 1);
+  $('sVel').textContent = modelValue(m.vel_ms, 1);
+  $('sVs').textContent = modelValue(x.vspeed_ms, 1);
+  $('sG').textContent = modelValue(x.gload, 2);
+  $('sThrust').textContent = String(Math.round(x.thrust_n || 0));
+  $('sMass').textContent = String(Math.round(x.mass_kg || 0));
+  $('sApo').textContent = String(Math.round(x.apogee_m || 0));
+  $('sDown').textContent = String(Math.round(x.downrange_m || 0));
+  $('sQ').textContent = String(Math.round(x.q_pa || 0));
   $('sAltMax').textContent = Math.round(sim.maxAlt);
   $('fuelBar').style.width = (sim.fuelPct * 100).toFixed(0) + '%';
   $('fuelPct').textContent = Math.round(sim.fuelPct * 100) + '%';
 
-  $('sHz').textContent = Math.round(app.sensorHz) + ' Hz';
-  $('sAngle').textContent = (app.sensor ? (app.sensor.elev || 0) : 0).toFixed(1) + '\u00b0';
-  if (app.sensor && app.sensor.g) {
-    $('sAx').textContent = app.sensor.g[0].toFixed(2);
-    $('sAy').textContent = app.sensor.g[1].toFixed(2);
-    $('sAz').textContent = app.sensor.g[2].toFixed(2);
-  }
-  $('sDrift').textContent = (app.sensor && app.sensor.g ? Math.abs(app.sensor.g[1] + 9.81) : 0).toFixed(2);
+  const liveTransport = adapter.transport();
+  $('sHz').textContent = Math.round(liveTransport && liveTransport.rate ? liveTransport.rate() : 0) + ' Hz';
+  $('sAngle').textContent = modelValue(m.pitch, 1) + (hasValue(m.pitch) ? '\u00b0' : '');
+  $('sAx').textContent = modelValue(m.accel_x, 2);
+  $('sAy').textContent = modelValue(m.accel_y, 2);
+  $('sAz').textContent = modelValue(m.accel_z, 2);
+  $('sDrift').textContent = hasValue(m.accel_y) ? Math.abs(m.accel_y + 9.81).toFixed(2) : 'N/A';
 
   drawADI($('adi'), 90 - sim.elev, sim.bank);
 
@@ -713,7 +825,126 @@ function captureActualFlight() {
   tr.mass.push(sim.mass);
 }
 
-mountSerialPanel();
+/* ---------------- device adapter panel ----------------
+ * The Data Source list, the Parser list and the live picture of the common
+ * data model. The panels of the dashboard read the model - not a parser.
+ */
+let lastParserSig = '';
+
+function refreshParserList() {
+  const par = $('daParser');
+  if (!par) return;
+  const list = adapter.parserList();
+  const sig = list.map(function (p) { return p.name; }).join(',');
+  if (sig === lastParserSig) return;
+  lastParserSig = sig;
+  const cur = par.value;
+  par.innerHTML = '';
+  list.forEach(function (p) {
+    const o = document.createElement('option');
+    o.value = p.name;
+    o.textContent = p.label;
+    if (p.name === cur) o.selected = true;
+    par.appendChild(o);
+  });
+  if (cur && !par.value) par.value = cur;
+}
+
+function renderAdapterFields() {
+  const box = $('daFields');
+  if (!box) return;
+  refreshParserList();
+  const m = telemetry.get();
+  box.innerHTML = '';
+  MODEL_FIELDS.forEach(function (f) {
+    const row = document.createElement('div');
+    row.className = 'da-row';
+    const k = document.createElement('span');
+    k.className = 'da-k';
+    k.textContent = MODEL_FIELD_LABELS[f] + ' (' + f + ')';
+    const v = document.createElement('b');
+    v.className = 'da-v';
+    const val = m[f];
+    if (hasValue(val)) {
+      v.textContent = typeof val === 'number' ? val.toFixed(2) : String(val);
+    } else {
+      v.textContent = 'N/A';
+      v.className = 'da-v na';
+    }
+    row.appendChild(k);
+    row.appendChild(v);
+    box.appendChild(row);
+  });
+}
+
+function mountAdapterPanel() {
+  const src = $('daSource');
+  if (src) {
+    src.innerHTML = '';
+    SOURCES.forEach(function (s) {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = s.label;
+      if (s.id === adapter.source) o.selected = true;
+      src.appendChild(o);
+    });
+    src.addEventListener('change', function () {
+      adapter.setSource(this.value);
+      logEvent({ text: 'Data source changed to ' + this.value, kind: 'info' });
+      renderAdapterFields();
+    });
+  }
+  const par = $('daParser');
+  if (par) {
+    par.innerHTML = '';
+    adapter.parserList().forEach(function (p) {
+      const o = document.createElement('option');
+      o.value = p.name;
+      o.textContent = p.label;
+      if (p.name === adapter.parser) o.selected = true;
+      par.appendChild(o);
+    });
+    par.addEventListener('change', function () {
+      adapter.setParser(this.value);
+      logEvent({ text: 'Parser changed to ' + this.value, kind: 'info' });
+    });
+  }
+  const load = $('daLoadCsv');
+  const file = $('daFile');
+  if (load && file) {
+    load.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      const f = this.files && this.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const lines = csvTransport.load(String(reader.result), f.name);
+        csvTransport.start();
+        adapter.setSource('csv');
+        if (src) src.value = 'csv';
+        logEvent({ text: 'CSV replay loaded - ' + f.name + ' (' + lines + ' lines)', kind: 'info' });
+        toast('CSV replay started - ' + f.name);
+      };
+      reader.readAsText(f);
+    });
+  }
+  const stop = $('daStopCsv');
+  if (stop) {
+    stop.addEventListener('click', function () {
+      csvTransport.stop();
+      logEvent({ text: 'CSV replay stopped', kind: 'info' });
+    });
+  }
+  renderAdapterFields();
+}
+
+mountAdapterPanel();
+
+const serialPanel = mountSerialPanel();
+if (serialPanel && serialPanel.link) {
+  /* every raw line of the flight computer goes through the adapter too */
+  serialPanel.link.onLine = function (line) { serialTransport.push(line); };
+}
 
 mountRulesPanel({
   onBreak: function (v) {
@@ -737,7 +968,7 @@ mountFlightReport({
   }
 });
 
-window.__jesko = { sim: sim, app: app, link: link, view: view, publish: publishFlightState };
+window.__jesko = { sim: sim, app: app, link: link, view: view, publish: publishFlightState, adapter: adapter, model: telemetry, transports: { phone: phoneTransport, serial: serialTransport, simulator: simulatorTransport, csv: csvTransport } };
 
 logEvent({ t: 0, text: 'Ground station online - awaiting phone link', kind: 'info' });
 requestAnimationFrame(frame);
