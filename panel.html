@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/panel.css">
 <link rel="stylesheet" href="css/report.css">
+<link rel="stylesheet" href="css/adapters.css">
 <script src="js/vendor/qrcode.js"></script>
 </head>
 <body>
@@ -206,6 +207,23 @@
           <button class="btn small" id="btnCalUpright2">Calibrate</button>
           <button class="btn small" id="btnResetGrav2">Reset Gravity</button>
         </div>
+      </section>
+      <section class="panel adapter-panel">
+        <h2>Device Adapter <em>Common Model</em></h2>
+        <div class="da-source-row">
+          <label class="da-field"><span>Data Source</span>
+            <select id="daSource">
+              <option value="phone">Phone Sensor</option>
+              <option value="simulator">Simulator</option>
+              <option value="serial">Serial Device</option>
+              <option value="csv">CSV Replay</option>
+            </select></label>
+          <label class="da-field"><span>Parser</span>
+            <select id="daParser"></select></label>
+        </div>
+        <div class="da-status" id="daStatus">Waiting for the ground station</div>
+        <div class="da-fields" id="daFields"></div>
+        <div class="rule-hint">The ground station sends the common model - every panel reads it. A field the device did not send stays null and is shown as N/A.</div>
       </section>
       <section class="panel grow">
         <h2>Mission Log</h2>
