@@ -7,6 +7,7 @@ import { VehicleConfig, DEFAULT_CONFIG, PRESETS } from './config.js';
 import { store, KEYS } from './shared.js';
 import { mountSerialPanel } from './serial-panel.js';
 import { mountRulesPanel } from './rules-panel.js';
+import { mountFlightReport } from './flight-report.js';
 import { STALE_MS } from './serial.js';
 
 const $ = id => document.getElementById(id);
@@ -726,6 +727,13 @@ mountRulesPanel({
   onSave: function () {
     vehicle.save();
     toast('Flight rules saved with the vehicle config');
+  }
+});
+
+/* one page flight report - printable and savable as PDF */
+mountFlightReport({
+  onOpen: function () {
+    toast('Flight report ready - press Print to save it as a PDF');
   }
 });
 
