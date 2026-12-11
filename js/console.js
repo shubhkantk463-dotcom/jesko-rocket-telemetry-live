@@ -14,6 +14,7 @@ import { parseCSV, detectColumns, buildTrack, compareTracks, DualChart } from '.
 import { Chart } from './hud.js';
 import { mountRulesPanel } from './rules-panel.js';
 import { mountFlightReport } from './flight-report.js';
+import { mountAdapterPanel as mountAdapterPanelUI } from './adapters/panel.js';
 
 const $ = id => document.getElementById(id);
 
@@ -445,6 +446,15 @@ mountRulesPanel({
     const v = new VehicleConfig(cfgRead());
     v.save();
     $('cCfgStatus').textContent = 'Flight rules saved with the vehicle config.';
+  }
+});
+
+/* the device adapter panel - the model comes from the ground station */
+mountAdapterPanelUI({
+  getSample: function () { return null; },
+  onPick: function (source, parser) {
+    /* the ground station follows the choice */
+    store.set(KEYS.source, { source: source, parser: parser });
   }
 });
 
