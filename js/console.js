@@ -13,6 +13,7 @@ import { Panels } from './panels.js';
 import { parseCSV, detectColumns, buildTrack, compareTracks, DualChart } from './predicted.js';
 import { Chart } from './hud.js';
 import { mountRulesPanel } from './rules-panel.js';
+import { mountFlightReport } from './flight-report.js';
 
 const $ = id => document.getElementById(id);
 
@@ -444,5 +445,12 @@ mountRulesPanel({
     const v = new VehicleConfig(cfgRead());
     v.save();
     $('cCfgStatus').textContent = 'Flight rules saved with the vehicle config.';
+  }
+});
+
+/* one page flight report - printable and savable as PDF */
+mountFlightReport({
+  onOpen: function () {
+    $('cCfgStatus').textContent = 'Flight report ready - press Print to save it as a PDF.';
   }
 });
