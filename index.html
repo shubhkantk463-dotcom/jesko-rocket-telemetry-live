@@ -7,6 +7,7 @@
 <title>Flight Telemetry - JESKO Flight Dynamics</title>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/report.css">
+<link rel="stylesheet" href="css/adapters.css">
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/vendor/peerjs.min.js"></script>
 </head>
@@ -251,6 +252,28 @@
           <button class="btn small" id="btnRec">Record CSV</button>
           <button class="btn small" id="btnSim">Simulate Sensor</button>
         </div>
+      </section>
+      <section class="panel adapter-panel">
+        <h2>Device Adapter <em>Common Model</em></h2>
+        <div class="da-source-row">
+          <label class="da-field"><span>Data Source</span>
+            <select id="daSource">
+              <option value="phone">Phone Sensor</option>
+              <option value="simulator">Simulator</option>
+              <option value="serial">Serial Device</option>
+              <option value="csv">CSV Replay</option>
+            </select></label>
+          <label class="da-field"><span>Parser</span>
+            <select id="daParser"></select></label>
+        </div>
+        <div class="da-status" id="daStatus">Phone Sensor - waiting for data</div>
+        <div class="da-fields" id="daFields"></div>
+        <div class="btn-row">
+          <button class="btn small" id="daLoadCsv">Load CSV</button>
+          <button class="btn small" id="daStopCsv">Stop replay</button>
+          <input type="file" id="daFile" accept=".csv,text/csv" hidden>
+        </div>
+        <div class="rule-hint">Every panel reads this one model. A field the device did not send stays null and is shown as N/A.</div>
       </section>
       <section class="panel report-panel">
         <h2>Flight Report <em>One Page</em></h2>
