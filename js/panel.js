@@ -11,6 +11,7 @@ import { store, KEYS } from './shared.js';
 import { mountSerialPanel } from './serial-panel.js';
 import { mountRulesPanel } from './rules-panel.js';
 import { mountFlightReport } from './flight-report.js';
+import { mountAdapterPanel as mountAdapterPanelUI } from './adapters/panel.js';
 
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180;
@@ -292,6 +293,15 @@ mountRulesPanel({
   },
   onSave: function () {
     toast('Flight rules saved with the vehicle config');
+  }
+});
+
+/* the device adapter panel - the model comes from the ground station */
+mountAdapterPanelUI({
+  getSample: function () { return null; },
+  onPick: function (source, parser) {
+    /* the ground station follows the choice */
+    store.set(KEYS.source, { source: source, parser: parser });
   }
 });
 
