@@ -7,7 +7,7 @@
  *
  * Advisory only: a broken rule never sends a command to the vehicle.
  */
-import { RulesEngine, parseRule, saveRules, loadRules, LEVELS, ruleLabel, describeRule } from './rules.js';
+import { RulesEngine, parseRule, saveRules, loadRules, LEVELS, ruleLabel, describeRule, PRESET_RULES } from './rules.js';
 import { store, KEYS } from './shared.js';
 
 const $ = id => document.getElementById(id);
@@ -19,6 +19,7 @@ export function mountRulesPanel(opts) {
   const levelEl = $('ruleLevel');
   const msgEl = $('ruleMsg');
   const bannerEl = $('ruleBanner');
+  const quickEl = $('ruleQuick');
 
   const engine = new RulesEngine({
     onBreak: v => {
@@ -142,13 +143,54 @@ export function mountRulesPanel(opts) {
     return value.toFixed(1);
   }
 
+  function flashInput() {
+    if (!inputEl) return;
+    inputEl.classList.add('bad');
+    setTimeout(function () { inputEl.classList.remove('bad'); }, 1400);
+  }
+
+  /* one click rules for the operator who does not want to type */
+  function renderQuick() {
+    if (!quickEl) return;
+    quickEl.innerHTML = '';
+    PRESET_RULES.forEach(function (p) {
+      const b = document.createElement('button');
+      b.className = 'rule-quick-btn ' + (LEVELS[p.level] || 'yellow');
+      b.textContent = p.text;
+      b.title = 'Add this rule';
+      b.addEventListener('click', function () {
+        const exists = rules().some(function (r) { return (r.text || '').toLowerCase() === p.text.toLowerCase(); });
+        if (exists) {
+          if (msgEl) { msgEl.textContent = 'That rule is already on the list.'; msgEl.className = 'rule-msg'; }
+          return;
+        }
+        const res = parseRule(p.text, p.level);
+        if (!res.ok) return;
+        persist(rules().concat([res.rule]));
+        if (msgEl) { msgEl.textContent = 'Rule added: ' + p.text; msgEl.className = 'rule-msg'; }
+      });
+      quickEl.appendChild(b);
+    });
+  }
   function addRule() {
     if (!inputEl) return;
     const text = inputEl.value.trim();
     const level = levelEl ? levelEl.value : 'WARNING';
+    if (!text) {
+      if (msgEl) { msgEl.textContent = 'Type the rule first - for example: tilt > 25'; msgEl.className = 'rule-msg err'; }
+      if (inputEl) { inputEl.focus(); flashInput(); }
+      return;
+    }
     const res = parseRule(text, level);
     if (!res.ok) {
-      if (msgEl) { msgEl.textContent = res.error; msgEl.className = 'rule-msg warn'; }
+      if (msgEl) { msgEl.textContent = res.error; msgEl.className = 'rule-msg err'; }
+      if (inputEl) { inputEl.focus(); flashInput(); }
+      return;
+    }
+    const dup = rules().some(function (r) { return String(r.text || '').toLowerCase() === String(res.rule.text || '').toLowerCase(); });
+    if (dup) {
+      if (msgEl) { msgEl.textContent = 'That rule is already on the list.'; msgEl.className = 'rule-msg'; }
+      if (inputEl) { inputEl.focus(); flashInput(); }
       return;
     }
     persist(rules().concat([res.rule]));
@@ -188,6 +230,7 @@ export function mountRulesPanel(opts) {
   });
 
   engine.setRules(loadRules());
+  renderQuick();
   renderList();
   renderBanner();
 
