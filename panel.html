@@ -7,6 +7,7 @@
 <title>Mission Panel - JESKO Flight Dynamics</title>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/panel.css">
+<link rel="stylesheet" href="css/report.css">
 <script src="js/vendor/qrcode.js"></script>
 </head>
 <body>
@@ -77,6 +78,8 @@
         <div class="btn-row">
           <button class="btn primary" id="btnLaunch">Launch</button>
           <button class="btn" id="btnReset">Reset Flight</button>
+          <button class="btn" id="btnFlightReport">Generate Flight Report</button>
+          <div class="fc-state" id="reportState">Fly first, then make the one page report.</div>
         </div>
         <div class="btn-row">
           <button class="btn" id="btnCalUpright">Calibrate Upright</button>
@@ -216,6 +219,7 @@
     <div class="chart-box"><span class="ct">Accelerometer Load</span><canvas id="chartG" width="640" height="130"></canvas></div>
   </footer>
 </div>
+<div class="report-root" id="flightReport"></div>
 <script type="module" src="js/panel.js"></script>
 </body>
 </html>
