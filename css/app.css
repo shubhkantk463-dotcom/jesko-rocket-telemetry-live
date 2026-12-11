@@ -390,3 +390,17 @@ body{
 .rule-msg{font:500 9.5px/1.35 var(--mono);color:var(--muted);min-height:12px;margin-bottom:4px;}
 .rule-msg.warn{color:var(--amber);}
 .rule-hint{font:500 8.5px/1.4 var(--mono);color:var(--muted);letter-spacing:.2px;margin-top:2px;}
+
+.rule-quick{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;}
+.rule-quick-btn{
+  border-radius:999px;padding:4px 9px;cursor:pointer;
+  font:600 8.5px/1.2 var(--mono);letter-spacing:.3px;
+  border:1px solid currentColor;background:rgba(255,255,255,0.04);
+}
+.rule-quick-btn.yellow{color:#ffb648;}
+.rule-quick-btn.red{color:#ff6070;}
+.rule-quick-btn:hover{background:rgba(127,216,255,0.14);}
+.rule-msg.err{color:var(--red);}
+.rule-add input[type=text].bad{
+  border-color:var(--red);box-shadow:0 0 0 1px rgba(255,96,112,0.35);
+}
