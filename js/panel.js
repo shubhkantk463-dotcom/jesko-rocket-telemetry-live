@@ -10,6 +10,7 @@ import { drawADI, Chart, makeQR } from './hud.js';
 import { store, KEYS } from './shared.js';
 import { mountSerialPanel } from './serial-panel.js';
 import { mountRulesPanel } from './rules-panel.js';
+import { mountFlightReport } from './flight-report.js';
 
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180;
@@ -291,6 +292,13 @@ mountRulesPanel({
   },
   onSave: function () {
     toast('Flight rules saved with the vehicle config');
+  }
+});
+
+/* one page flight report - printable and savable as PDF */
+mountFlightReport({
+  onOpen: function () {
+    toast('Flight report ready - press Print to save it as a PDF');
   }
 });
 
