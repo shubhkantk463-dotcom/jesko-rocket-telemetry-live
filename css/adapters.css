@@ -1,0 +1,50 @@
+/*
+ * JESKO Flight Dynamics - device adapter panel
+ * The look follows the other panels of the dashboard: same fonts, same
+ * spacing, same colours.
+ */
+.adapter-panel .da-source-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.da-field { display: flex; flex-direction: column; gap: 3px; }
+.da-field span {
+  font-size: 10.5px;
+  color: var(--muted, #6b7a90);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.da-field select {
+  width: 100%;
+  background: #0d1626;
+  color: #dce7f5;
+  border: 1px solid #27354e;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: 500 12px/1.2 system-ui, sans-serif;
+}
+.da-status {
+  font-size: 11.5px;
+  color: #8fa3bd;
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+.da-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
+  margin-bottom: 9px;
+}
+.da-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  border-bottom: 1px solid #1b2740;
+  padding: 2px 0;
+}
+.da-k { color: #6b7a90; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.da-v { color: #dce7f5; font-weight: 600; font-variant-numeric: tabular-nums; }
+.da-v.na { color: #5d6b80; font-weight: 500; }
