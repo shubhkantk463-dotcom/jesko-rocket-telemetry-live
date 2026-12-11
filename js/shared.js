@@ -104,7 +104,9 @@ export const KEYS = {
   serialStatus: 'flight.serial.status',
   rules: 'flight.rules',
   violations: 'flight.violations',
-  command: 'command'
+  command: 'command',
+  telemetry: 'flight.model',
+  source: 'flight.source'
 };
 
 export default store;
