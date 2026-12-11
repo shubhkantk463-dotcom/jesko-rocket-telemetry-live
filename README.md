@@ -155,6 +155,15 @@ banner across the top of the screen and writes an entry into the mission log
   array, so a flown profile is handed over as a single file.
 - **Advisory only** - a rule never sends a command to the rocket. It watches
   the published flight state and reports.
+- **One click presets** - the four ready made limits sit above the input box
+  (`tilt > 25`, `battery < 20`, packet stall, `altitude > 5`). Click one and
+  it is added with the right level, no typing needed.
+- **Clear feedback** - an empty or misspelled rule never fails silently: the
+  box says what is wrong (`Type the rule first - for example: tilt > 25`,
+  `Unknown metric "wibble"`), the input takes the focus back and the border
+  flashes red. Adding the same rule twice is refused with a message.
+- **Typing in the rule box is safe** - the launch (Space) and reset (R)
+  shortcuts stay still while the cursor is in a text field.
 
 Metrics a rule can talk about: tilt, roll, pitch, heading, altitude,
 velocity, vertical speed, g-load, propellant, battery, apogee, downrange, bad
