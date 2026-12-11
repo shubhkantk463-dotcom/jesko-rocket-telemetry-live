@@ -211,6 +211,13 @@ index.html · console.html · phone.html · panel.html
         ├── js/rules-panel.js  rule editor, level switches and banner
         ├── js/flight-report.js  one page flight report, charts and print layout
         │
+        ├── js/adapters/       device adapter system
+        │   ├── model.js      the common data model
+        │   ├── adapter.js    transports + parsers + model, the box that ties them
+        │   ├── index.js      one line per parser registration
+        │   ├── parsers/      one parser per flight computer
+        │   └── transports/   phone, simulator, serial device, CSV replay
+        │
         ├── js/sim.js       flight dynamics (mass, thrust, drag, phases, tilt limit)
         ├── js/systems.js   propulsion, power, thermal, comms, nav, weather, range safety
         ├── js/panels.js    DOM rendering for every subsystem panel
@@ -230,6 +237,7 @@ index.html · console.html · phone.html · panel.html
 | `css/panel.css` | NASA-panel colour theme for the mission panel |
 | `css/report.css` | The one page flight report sheet, on screen and in print |
 | `js/flight-report.js` | Builds the flight report: numbers, phase timeline, alarms, graphs |
+| `js/adapters/` | Device Adapter System: transports, parsers and the common data model |
 | `tools/usb-bridge.mjs` | USB / ADB bridge that republishes the phone sensors locally |
 | `js/serial.js` | Web Serial flight computer link, CSV parser, bad packet counter |
 | `js/rules.js` | Flight rules: rule parser, metrics and the warning engine |
@@ -283,7 +291,80 @@ The sheet shows:
 
 ---
 
-## 10. Running it locally
+## 10. Device Adapter System
+
+Every device of the ground station speaks its own language. The **Device
+Adapter System** puts one shape between them and the panels:
+
+```
+transport  ->  raw frame  ->  parser  ->  common data model  ->  panels
+```
+
+- **transport** - the way the data arrives: `Phone Sensor`, `Simulator`,
+  `Serial Device`, `CSV Replay`
+- **parser** - the language of one flight computer
+- **common data model** - one sample shape that every panel reads
+
+The ground station has a **Data Source** list (and a **Parser** list next to
+it) in the *Device Adapter* panel on the dashboard. If the chosen source is
+quiet - no phone, no flight computer - the system falls back to another one
+and says so in the status line. The rocket never stops flying because a
+cable was pulled.
+
+### The common data model
+
+| Field | Meaning |
+|---|---|
+| `t` | mission elapsed time (s) |
+| `alt_m` | altitude above the pad (m) |
+| `vel_ms` | speed (m/s) |
+| `accel_x`, `accel_y`, `accel_z` | acceleration on the body axes (m/s^2) |
+| `pitch`, `roll`, `yaw` | nose elevation, bank, heading (deg) |
+| `pressure_pa` | barometric pressure (Pa) |
+| `temp_c` | temperature (deg C) |
+| `batt_v` | battery voltage (V) |
+| `lat`, `lon` | position (deg) |
+| `gps_fix` | GPS fix quality |
+| `state` | state of the vehicle |
+| `rssi` | signal strength (dBm) |
+| `packet_seq` | packet sequence number |
+
+A field the device did not send stays **null**. The panels show it as
+**N/A** - never a zero pretending to be a measurement.
+
+### Adding a parser
+
+A parser is a small object and it is registered with one line:
+
+```js
+import { registerParser, makeSample } from './js/adapters/index.js';
+
+registerParser('my-flight-computer', {
+  label: 'My flight computer',
+  detect: line => String(line).startsWith('MYC,'),
+  parse: line => {
+    const p = String(line).slice(4).split(',').map(Number);
+    return { sample: makeSample({ alt_m: p[0], vel_ms: p[1] }) };
+  }
+});
+```
+
+After that it is in the **Parser** list of the ground station and can be
+picked for any data source. The parsers that ship with the app are in
+`js/adapters/parsers/`:
+
+| Parser | Format |
+|---|---|
+| `flightcomputer-csv` | `t,alt,vel,pitch,roll,yaw,batt` - the flight computer over Web Serial |
+| `flightlog-csv` | `t_s,phase,alt_m,vel_ms,...` - the flight log CSV of the ground station |
+| `phone-sensor` | the sensor message of the phone page |
+| `json-line` | one JSON object per line |
+| `keyvalue` | `T=12.5;ALT=148.2;VEL=91.7` |
+
+---
+
+## 11. Running it locally
+
 
 ```bash
 # any static server works
@@ -300,6 +381,6 @@ Chrome block motion sensors on plain `http://` origins.
 
 ---
 
-## 11. License
+## 12. License
 
 MIT. Do whatever you like with it, but keep the credit.
