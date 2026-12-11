@@ -14,6 +14,7 @@ import { PhoneTransport } from './adapters/transports/phone.js';
 import { SimulatorTransport } from './adapters/transports/simulator.js';
 import { SerialTransport } from './adapters/transports/serial.js';
 import { CsvReplayTransport } from './adapters/transports/csv-replay.js';
+import { mountAdapterPanel as mountAdapterPanelUI } from './adapters/panel.js';
 import './adapters/index.js';
 import { STALE_MS } from './serial.js';
 
@@ -560,7 +561,21 @@ function frame(now) {
     chartSensor.push(app.sensor ? (app.sensor.elev || 0) : 0); chartSensor.draw();
   }
   daAcc += rawDt;
-  if (daAcc > 0.5) { daAcc = 0; renderAdapterFields(); }
+  if (daAcc > 0.25) {
+    daAcc = 0;
+    /* the common model goes to the other screens, so they show it too */
+    const status = adapter.status();
+    store.set(KEYS.telemetry, {
+      sample: telemetry.get(), source: adapter.source, parser: adapter.parser,
+      active: adapter.activeId, status: status
+    }, { persist: false });
+    adapterPanel.refresh();
+    const chip = $('sourceChip');
+    if (chip) {
+      const SHORT = { phone: 'PHONE', simulator: 'SIM', serial: 'SERIAL', csv: 'CSV' };
+      chip.textContent = SHORT[adapter.activeId] || adapter.activeId.toUpperCase();
+    }
+  }
 
   if (stateAcc > 0.1) {
     stateAcc = 0;
@@ -829,86 +844,8 @@ function captureActualFlight() {
  * The Data Source list, the Parser list and the live picture of the common
  * data model. The panels of the dashboard read the model - not a parser.
  */
-let lastParserSig = '';
-
-function refreshParserList() {
-  const par = $('daParser');
-  if (!par) return;
-  const list = adapter.parserList();
-  const sig = list.map(function (p) { return p.name; }).join(',');
-  if (sig === lastParserSig) return;
-  lastParserSig = sig;
-  const cur = par.value;
-  par.innerHTML = '';
-  list.forEach(function (p) {
-    const o = document.createElement('option');
-    o.value = p.name;
-    o.textContent = p.label;
-    if (p.name === cur) o.selected = true;
-    par.appendChild(o);
-  });
-  if (cur && !par.value) par.value = cur;
-}
-
-function renderAdapterFields() {
-  const box = $('daFields');
-  if (!box) return;
-  refreshParserList();
-  const m = telemetry.get();
-  box.innerHTML = '';
-  MODEL_FIELDS.forEach(function (f) {
-    const row = document.createElement('div');
-    row.className = 'da-row';
-    const k = document.createElement('span');
-    k.className = 'da-k';
-    k.textContent = MODEL_FIELD_LABELS[f] + ' (' + f + ')';
-    const v = document.createElement('b');
-    v.className = 'da-v';
-    const val = m[f];
-    if (hasValue(val)) {
-      v.textContent = typeof val === 'number' ? val.toFixed(2) : String(val);
-    } else {
-      v.textContent = 'N/A';
-      v.className = 'da-v na';
-    }
-    row.appendChild(k);
-    row.appendChild(v);
-    box.appendChild(row);
-  });
-}
-
-function mountAdapterPanel() {
-  const src = $('daSource');
-  if (src) {
-    src.innerHTML = '';
-    SOURCES.forEach(function (s) {
-      const o = document.createElement('option');
-      o.value = s.id;
-      o.textContent = s.label;
-      if (s.id === adapter.source) o.selected = true;
-      src.appendChild(o);
-    });
-    src.addEventListener('change', function () {
-      adapter.setSource(this.value);
-      logEvent({ text: 'Data source changed to ' + this.value, kind: 'info' });
-      renderAdapterFields();
-    });
-  }
-  const par = $('daParser');
-  if (par) {
-    par.innerHTML = '';
-    adapter.parserList().forEach(function (p) {
-      const o = document.createElement('option');
-      o.value = p.name;
-      o.textContent = p.label;
-      if (p.name === adapter.parser) o.selected = true;
-      par.appendChild(o);
-    });
-    par.addEventListener('change', function () {
-      adapter.setParser(this.value);
-      logEvent({ text: 'Parser changed to ' + this.value, kind: 'info' });
-    });
-  }
+/* the CSV replay controls of the dashboard */
+function mountCsvReplayControls() {
   const load = $('daLoadCsv');
   const file = $('daFile');
   if (load && file) {
@@ -921,7 +858,7 @@ function mountAdapterPanel() {
         const lines = csvTransport.load(String(reader.result), f.name);
         csvTransport.start();
         adapter.setSource('csv');
-        if (src) src.value = 'csv';
+        store.set(KEYS.source, { source: 'csv', parser: adapter.parser });
         logEvent({ text: 'CSV replay loaded - ' + f.name + ' (' + lines + ' lines)', kind: 'info' });
         toast('CSV replay started - ' + f.name);
       };
@@ -935,10 +872,18 @@ function mountAdapterPanel() {
       logEvent({ text: 'CSV replay stopped', kind: 'info' });
     });
   }
-  renderAdapterFields();
 }
 
-mountAdapterPanel();
+mountCsvReplayControls();
+
+const adapterPanel = mountAdapterPanelUI({
+  adapter: adapter,
+  getSample: function () { return telemetry.get(); },
+  onPick: function (source, parser) {
+    /* the other screens follow the choice */
+    store.set(KEYS.source, { source: source, parser: parser });
+  }
+});
 
 const serialPanel = mountSerialPanel();
 if (serialPanel && serialPanel.link) {
