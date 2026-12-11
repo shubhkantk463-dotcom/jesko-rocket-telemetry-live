@@ -1,0 +1,208 @@
+/*
+ * JESKO Flight Dynamics - flight report sheet
+ *
+ * The sheet is a white page on screen (so it looks like the printed page)
+ * and the same page comes out of the printer or the "Save as PDF" dialog.
+ */
+
+.report-root { display: none; }
+
+body.report-open { overflow: hidden; }
+
+body.report-open .report-root {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: auto;
+  background: #0a1020;
+  padding: 14px 14px 40px;
+}
+
+/* the small bar above the sheet, only on screen */
+.report-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  max-width: 860px;
+  margin: 0 auto 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #131c31;
+  border: 1px solid #26324c;
+  color: #cfe0f5;
+  font: 500 13px/1.4 system-ui, sans-serif;
+}
+.report-toolbar-actions { display: flex; gap: 8px; }
+
+/* the page itself */
+.report-sheet {
+  max-width: 860px;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #16202e;
+  border-radius: 6px;
+  padding: 26px 28px 22px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  font: 400 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.rp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #16202e;
+}
+.rp-head-l { display: flex; align-items: center; gap: 12px; }
+.rp-logo {
+  width: 42px; height: 42px;
+  border-radius: 8px;
+  background: #16202e;
+  color: #ffffff;
+  display: grid; place-items: center;
+  font: 700 17px/1 system-ui, sans-serif;
+}
+.rp-head-t h1 { margin: 0; font-size: 22px; letter-spacing: 0.4px; }
+.rp-head-t p { margin: 2px 0 0; font-size: 12px; color: #5b6b82; }
+.rp-head-r { text-align: right; min-width: 210px; }
+.rp-head-row { display: flex; justify-content: flex-end; gap: 10px; font-size: 12px; }
+.rp-head-row span { color: #64748b; }
+.rp-head-row b { min-width: 110px; text-align: right; }
+
+/* the six key numbers */
+.rp-stats {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+.rp-stat {
+  border: 1px solid #d7dfea;
+  border-radius: 8px;
+  padding: 8px 9px;
+  background: #f6f9fd;
+}
+.rp-stat-l { display: block; font-size: 10.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+.rp-stat-v { display: inline-block; font-size: 19px; margin-top: 2px; }
+.rp-stat-u { font-size: 11px; color: #64748b; margin-left: 3px; font-style: normal; }
+
+.rp-block { margin-top: 16px; break-inside: avoid; }
+.rp-block h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #1e3a5f;
+  border-bottom: 1px solid #d7dfea;
+  padding-bottom: 4px;
+}
+
+.rp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
+.rp-cell { display: flex; justify-content: space-between; border-bottom: 1px dotted #d7dfea; padding: 3px 0; font-size: 12.5px; }
+.rp-cell span { color: #64748b; }
+.rp-cell b { font-weight: 600; }
+
+.rp-note { margin: 6px 0 0; font-size: 12px; color: #5b6b82; }
+
+/* phase timeline */
+.rp-timeline { display: flex; gap: 2px; height: 44px; margin-bottom: 8px; }
+.rp-seg {
+  min-width: 34px;
+  border-radius: 4px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font: 600 9.5px/1.15 system-ui, sans-serif;
+  text-align: center;
+}
+.rp-seg span { letter-spacing: 0.4px; }
+.rp-seg small { font-weight: 400; opacity: 0.85; font-size: 9px; }
+
+.rp-phases { display: flex; flex-direction: column; gap: 3px; }
+.rp-phase-row {
+  display: grid;
+  grid-template-columns: 10px 92px 96px 62px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  border-bottom: 1px solid #eef2f7;
+  padding: 3px 0;
+}
+.rp-dot { width: 9px; height: 9px; border-radius: 50%; }
+.rp-phase-name { font-weight: 700; letter-spacing: 0.4px; }
+.rp-phase-start, .rp-phase-dur { color: #64748b; }
+.rp-phase-text { color: #334155; }
+
+/* graphs */
+.rp-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rp-chart-box { display: flex; flex-direction: column; }
+.rp-chart-t { font-size: 11.5px; color: #475569; margin-bottom: 4px; font-weight: 600; }
+.rp-chart {
+  width: 100%;
+  height: auto;
+  border: 1px solid #d7dfea;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+/* alarms */
+.rp-events { display: flex; flex-direction: column; }
+.rp-event {
+  display: grid;
+  grid-template-columns: 62px 66px 1fr;
+  gap: 8px;
+  font-size: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid #eef2f7;
+}
+.rp-event-t { color: #64748b; font-variant-numeric: tabular-nums; }
+.rp-event-kind { font-weight: 700; font-size: 10.5px; letter-spacing: 0.5px; }
+.rp-event-text { color: #1f2937; }
+.rp-warn .rp-event-kind { color: #b91c1c; }
+.rp-good .rp-event-kind { color: #15803d; }
+.rp-info .rp-event-kind { color: #1d4ed8; }
+
+.rp-foot {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #d7dfea;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 10.5px;
+  color: #7b8798;
+}
+
+/* ---------------- printing ---------------- */
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+
+  body.report-open { background: #ffffff; overflow: visible; }
+  body.report-open .app,
+  body.report-open .report-toolbar { display: none !important; }
+  body.report-open .report-root {
+    position: static;
+    inset: auto;
+    overflow: visible;
+    background: #ffffff;
+    padding: 0;
+  }
+  .report-sheet {
+    max-width: none;
+    width: 100%;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  .rp-stats { grid-template-columns: repeat(6, 1fr); }
+  .rp-charts { grid-template-columns: 1fr 1fr; }
+  .rp-block { break-inside: avoid; page-break-inside: avoid; }
+}
