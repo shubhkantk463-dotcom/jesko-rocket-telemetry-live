@@ -209,6 +209,7 @@ index.html · console.html · phone.html · panel.html
         ├── js/serial-panel.js  connect / baud / fake data controls
         ├── js/rules.js      flight rules: parser, metrics, warning engine
         ├── js/rules-panel.js  rule editor, level switches and banner
+        ├── js/flight-report.js  one page flight report, charts and print layout
         │
         ├── js/sim.js       flight dynamics (mass, thrust, drag, phases, tilt limit)
         ├── js/systems.js   propulsion, power, thermal, comms, nav, weather, range safety
@@ -227,6 +228,8 @@ index.html · console.html · phone.html · panel.html
 | `css/console.css` | Mission control wall layout |
 | `css/phone.css` | Phone page layout |
 | `css/panel.css` | NASA-panel colour theme for the mission panel |
+| `css/report.css` | The one page flight report sheet, on screen and in print |
+| `js/flight-report.js` | Builds the flight report: numbers, phase timeline, alarms, graphs |
 | `tools/usb-bridge.mjs` | USB / ADB bridge that republishes the phone sensors locally |
 | `js/serial.js` | Web Serial flight computer link, CSV parser, bad packet counter |
 | `js/rules.js` | Flight rules: rule parser, metrics and the warning engine |
@@ -253,7 +256,34 @@ that really happened.
 
 ---
 
-## 9. Running it locally
+## 9. Flight report (one page, printable)
+
+After the flight the operator presses **Generate Flight Report** and gets one
+clean sheet that can be printed or saved as a PDF. It is meant to be handed
+over to a teacher or a judge, so the wording is kept simple.
+
+The sheet shows:
+
+| Part | What is on it |
+|---|---|
+| Header | rocket name, date, result of the flight (soft landing / hard impact) |
+| Key numbers | max altitude, max speed, max G-load, burn time, max downrange, flight duration |
+| Vehicle | name, dry mass, propellant, thrust, planned burn, safe tilt |
+| Flight phases | a colour bar with every phase and how long it lasted, plus the plain meaning of each phase |
+| Graphs | altitude against time and speed against time |
+| Alarms and events | every mission log entry with its time and its level (good / warning / info) |
+
+- **Save as PDF** - press *Print / Save as PDF* on the sheet, then choose
+  "Save as PDF" as the printer. The page is A4 and fits on one sheet.
+- The button sits on the Flight Telemetry dashboard, on Mission Control and
+  on the Mission Panel wall. All three see the same flight, so the report
+  can be made from whichever screen is in front of you.
+- The data is recorded while the vehicle flies, so the report has to be
+  generated *after* the flight.
+
+---
+
+## 10. Running it locally
 
 ```bash
 # any static server works
@@ -270,6 +300,6 @@ Chrome block motion sensors on plain `http://` origins.
 
 ---
 
-## 10. License
+## 11. License
 
 MIT. Do whatever you like with it, but keep the credit.
