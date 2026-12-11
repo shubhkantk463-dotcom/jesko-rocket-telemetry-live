@@ -535,6 +535,13 @@ function updateUI() {
 
 window.addEventListener('resize', () => { chartAtt.resize(); chartAlt.resize(); chartG.resize(); chartSensor.resize(); });
 window.addEventListener('keydown', (e) => {
+  // never steal keys from a field the operator is typing in - the rule
+  // editor, the sliders and the config form all need spaces and letters
+  const t = e.target;
+  if (t) {
+    const tag = t.tagName ? t.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable) return;
+  }
   if (e.key === ' ') { e.preventDefault(); doLaunch(); }
   if (e.key === 'r' || e.key === 'R') resetFlight();
 });
