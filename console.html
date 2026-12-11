@@ -7,6 +7,7 @@
 <title>Mission Control - JESKO Flight Dynamics</title>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/console.css">
+<link rel="stylesheet" href="css/report.css">
 </head>
 <body class="console-body">
 <div class="console-app">
@@ -61,7 +62,9 @@
         <div class="console-actions">
           <button class="btn primary" id="cLaunch">Launch</button>
           <button class="btn" id="cReset">Reset</button>
+          <button class="btn" id="btnFlightReport">Generate Flight Report</button>
         </div>
+        <div class="mc-cap" id="reportState">Fly first, then make the one page report.</div>
       </section>
       <section class="panel mc-panel">
         <h2>Vehicle Config <em id="cVehicleName">JESKO-II</em></h2>
@@ -334,6 +337,7 @@
     </div>
   </div>
 </div>
+<div class="report-root" id="flightReport"></div>
 <script type="module" src="js/console.js"></script>
 </body>
 </html>
