@@ -64,6 +64,9 @@ export class SerialLink {
   constructor(opts) {
     opts = opts || {};
     this.onReading = opts.onReading || function () {};
+    /* every raw line is handed over as well - the device adapter system
+     * needs the line itself, not only the reading this class makes */
+    this.onLine = opts.onLine || function () {};
     this.onStatus = opts.onStatus || function () {};
     this.supported = typeof navigator !== 'undefined' && !!navigator.serial;
     this.state = this.supported ? 'idle' : 'unsupported';
@@ -229,6 +232,7 @@ export class SerialLink {
   }
 
   handleLine(line) {
+    this.onLine(line);
     const res = parseLine(line);
     if (!res.ok) {
       if (!res.silent) {
