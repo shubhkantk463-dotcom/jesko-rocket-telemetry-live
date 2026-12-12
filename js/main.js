@@ -15,6 +15,7 @@ import { SimulatorTransport } from './adapters/transports/simulator.js';
 import { SerialTransport } from './adapters/transports/serial.js';
 import { CsvReplayTransport } from './adapters/transports/csv-replay.js';
 import { mountAdapterPanel as mountAdapterPanelUI } from './adapters/panel.js';
+import { mountSerialDevicePanel } from './adapters/serial-panel.js';
 import './adapters/index.js';
 import { STALE_MS } from './serial.js';
 
@@ -889,6 +890,8 @@ const serialPanel = mountSerialPanel();
 if (serialPanel && serialPanel.link) {
   /* every raw line of the flight computer goes through the adapter too */
   serialPanel.link.onLine = function (line) { serialTransport.push(line); };
+  /* the Serial Device panel of the ground station */
+  mountSerialDevicePanel({ link: serialPanel.link });
 }
 
 mountRulesPanel({
@@ -913,7 +916,7 @@ mountFlightReport({
   }
 });
 
-window.__jesko = { sim: sim, app: app, link: link, view: view, publish: publishFlightState, adapter: adapter, model: telemetry, transports: { phone: phoneTransport, serial: serialTransport, simulator: simulatorTransport, csv: csvTransport } };
+window.__jesko = { sim: sim, app: app, link: link, view: view, publish: publishFlightState, adapter: adapter, model: telemetry, serial: serialPanel ? serialPanel.link : null, transports: { phone: phoneTransport, serial: serialTransport, simulator: simulatorTransport, csv: csvTransport } };
 
 logEvent({ t: 0, text: 'Ground station online - awaiting phone link', kind: 'info' });
 requestAnimationFrame(frame);
