@@ -201,6 +201,59 @@
       </div>
     </section>
     <aside class="col right">
+      <section class="panel adapter-panel">
+        <h2>Device Adapter <em>Common Model</em></h2>
+        <div class="da-source-row">
+          <label class="da-field"><span>Data Source</span>
+            <select id="daSource">
+              <option value="phone">Phone Sensor</option>
+              <option value="simulator">Simulator</option>
+              <option value="serial">Serial Device</option>
+              <option value="csv">CSV Replay</option>
+            </select></label>
+          <label class="da-field"><span>Parser</span>
+            <select id="daParser"></select></label>
+        </div>
+        <div class="da-status" id="daStatus">Phone Sensor - waiting for data</div>
+        <div class="da-fields" id="daFields"></div>
+        <div class="btn-row">
+          <button class="btn small" id="daLoadCsv">Load CSV</button>
+          <button class="btn small" id="daStopCsv">Stop replay</button>
+          <input type="file" id="daFile" accept=".csv,text/csv" hidden>
+        </div>
+        <div class="rule-hint">Every panel reads this one model. A field the device did not send stays null and is shown as N/A.</div>
+      </section>
+      <section class="panel adapter-panel">
+        <h2>Serial Device <em>Web Serial</em></h2>
+        <div class="da-btn-row">
+          <button class="btn primary" id="sdConnect">Connect Device</button>
+          <button class="btn" id="sdDisconnect">Disconnect</button>
+        </div>
+        <div class="da-source-row">
+          <label class="da-field"><span>Baud rate</span>
+            <select id="sdBaud">
+              <option value="9600">9600</option>
+              <option value="57600">57600</option>
+              <option value="115200" selected>115200</option>
+              <option value="230400">230400</option>
+            </select></label>
+          <div class="da-field"><span>Rate (Hz)</span><b class="da-v" id="sdRate">0 Hz</b></div>
+        </div>
+        <div class="da-status" id="sdStatus">Ready - no device connected</div>
+        <div class="da-fields">
+          <div class="da-row"><span class="da-k">Packets received</span><b class="da-v" id="sdGood">0</b></div>
+          <div class="da-row"><span class="da-k">Bad packets</span><b class="da-v" id="sdBad">0</b></div>
+        </div>
+        <div class="da-fmt">
+          <span class="da-fmt-h">Simple CSV</span>
+          <span class="da-fmt-l">t,alt,vel,pitch,roll,yaw,batt</span>
+          <span class="da-fmt-x">12.50,148.20,91.70,71.40,-2.60,183.50,97.20</span>
+          <span class="da-fmt-n">t in s, alt in m, vel in m/s, pitch / roll / yaw in deg, batt in %</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn small" id="sdFake">Test with fake serial data</button>
+        </div>
+      </section>
       <section class="panel fc-panel">
         <h2>Flight Computer <em>Web Serial</em></h2>
         <div class="fc-top">
@@ -253,28 +306,6 @@
           <button class="btn small" id="btnRec">Record CSV</button>
           <button class="btn small" id="btnSim">Simulate Sensor</button>
         </div>
-      </section>
-      <section class="panel adapter-panel">
-        <h2>Device Adapter <em>Common Model</em></h2>
-        <div class="da-source-row">
-          <label class="da-field"><span>Data Source</span>
-            <select id="daSource">
-              <option value="phone">Phone Sensor</option>
-              <option value="simulator">Simulator</option>
-              <option value="serial">Serial Device</option>
-              <option value="csv">CSV Replay</option>
-            </select></label>
-          <label class="da-field"><span>Parser</span>
-            <select id="daParser"></select></label>
-        </div>
-        <div class="da-status" id="daStatus">Phone Sensor - waiting for data</div>
-        <div class="da-fields" id="daFields"></div>
-        <div class="btn-row">
-          <button class="btn small" id="daLoadCsv">Load CSV</button>
-          <button class="btn small" id="daStopCsv">Stop replay</button>
-          <input type="file" id="daFile" accept=".csv,text/csv" hidden>
-        </div>
-        <div class="rule-hint">Every panel reads this one model. A field the device did not send stays null and is shown as N/A.</div>
       </section>
       <section class="panel report-panel">
         <h2>Flight Report <em>One Page</em></h2>
