@@ -48,3 +48,25 @@
 .da-k { color: #6b7a90; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .da-v { color: #dce7f5; font-weight: 600; font-variant-numeric: tabular-nums; }
 .da-v.na { color: #5d6b80; font-weight: 500; }
+
+.adapter-panel .da-btn-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.adapter-panel .da-btn-row .btn { flex: 1; }
+.da-fmt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #0d1626;
+  border: 1px solid #27354e;
+  border-radius: 6px;
+  padding: 7px 9px;
+  margin: 8px 0;
+}
+.da-fmt-h { font-size: 10.5px; color: #6b7a90; text-transform: uppercase; letter-spacing: 0.5px; }
+.da-fmt-l { font: 600 11.5px/1.3 var(--mono, monospace); color: #7fe0c4; }
+.da-fmt-x { font: 400 11px/1.3 var(--mono, monospace); color: #9fb3cc; }
+.da-fmt-n { font-size: 10.5px; color: #6b7a90; }
+.da-v.warn { color: #ffb648; }
