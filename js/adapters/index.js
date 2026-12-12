@@ -10,14 +10,14 @@
  * and it is ready to be picked in the Parser list of the ground station.
  */
 import { registerParser } from './parsers/registry.js';
-import { flightComputerCsv } from './parsers/flightcomputer-csv.js';
+import { simpleCsv } from './parsers/simple-csv.js';
 import { flightLogCsv } from './parsers/flightlog-csv.js';
 import { phoneSensor } from './parsers/phone-sensor.js';
 import { jsonLine } from './parsers/json-line.js';
 import { keyValue } from './parsers/keyvalue.js';
 
 /* one line per flight computer */
-registerParser('flightcomputer-csv', flightComputerCsv);
+registerParser('simple-csv', simpleCsv);
 registerParser('flightlog-csv', flightLogCsv);
 registerParser('phone-sensor', phoneSensor);
 registerParser('json-line', jsonLine);
