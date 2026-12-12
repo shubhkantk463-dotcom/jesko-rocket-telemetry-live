@@ -215,6 +215,8 @@ index.html · console.html · phone.html · panel.html
         │   ├── model.js      the common data model
         │   ├── adapter.js    transports + parsers + model, the box that ties them
         │   ├── index.js      one line per parser registration
+        │   ├── panel.js     the Data Source list and the model, shared by all screens
+        │   ├── serial-panel.js  the Serial Device panel of the ground station
         │   ├── parsers/      one parser per flight computer
         │   └── transports/   phone, simulator, serial device, CSV replay
         │
@@ -355,11 +357,33 @@ picked for any data source. The parsers that ship with the app are in
 
 | Parser | Format |
 |---|---|
-| `flightcomputer-csv` | `t,alt,vel,pitch,roll,yaw,batt` - the flight computer over Web Serial |
+| `simple-csv` | `t,alt,vel,pitch,roll,yaw,batt` - the flight computer over Web Serial |
 | `flightlog-csv` | `t_s,phase,alt_m,vel_ms,...` - the flight log CSV of the ground station |
 | `phone-sensor` | the sensor message of the phone page |
 | `json-line` | one JSON object per line |
 | `keyvalue` | `T=12.5;ALT=148.2;VEL=91.7` |
+
+### The Serial Device panel
+
+The **Serial Device** panel of the dashboard talks to a flight computer over
+the Web Serial API (Chrome or Edge on a desktop computer):
+
+- **Connect Device** opens the port, **Disconnect** closes it
+- the **baud rate** list has 9600, 57600, 115200 and 230400
+- **Packets received**, **Bad packets** and **Rate (Hz)** count the stream
+- when no data arrives for 1.5 seconds the panel says **Reconnecting**
+- **Test with fake serial data** runs the same format without any hardware
+
+The format is the Simple CSV of the parser registry:
+
+```
+t,alt,vel,pitch,roll,yaw,batt
+12.50,148.20,91.70,71.40,-2.60,183.50,97.20
+```
+
+`t` in seconds, `alt` in metres, `vel` in m/s, `pitch` / `roll` / `yaw` in
+degrees and `batt` in percent. A line that is short or that carries
+something else than a number is ignored and counted as a bad packet.
 
 ---
 
