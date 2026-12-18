@@ -1,6 +1,78 @@
 import THREE from './three.js';
 import { Orbit } from './orbit.js';
 
+function makeGroundTexture() {
+  const size = 1024;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.fillStyle = '#68735d';
+  g.fillRect(0, 0, size, size);
+
+  let seed = 42;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 3400; i++) {
+    const x = random() * size, y = random() * size;
+    const r = 8 + random() * 48;
+    g.fillStyle = random() > 0.52 ? 'rgba(153,153,111,0.11)' : 'rgba(35,55,47,0.12)';
+    g.beginPath();
+    g.ellipse(x, y, r, r * (0.35 + random() * 0.45), random() * Math.PI, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Field boundaries and a winding service road give the terrain a grounded scale.
+  g.strokeStyle = 'rgba(41,52,43,0.28)';
+  g.lineWidth = 2;
+  for (let i = 0; i < 13; i++) {
+    const x = 40 + i * 79;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.bezierCurveTo(x + 46, 290, x - 38, 680, x + 22, size);
+    g.stroke();
+  }
+  g.beginPath();
+  g.moveTo(70, 850);
+  g.bezierCurveTo(280, 720, 370, 610, 580, 530);
+  g.bezierCurveTo(735, 470, 810, 320, 1024, 260);
+  g.strokeStyle = '#4a5148';
+  g.lineWidth = 30;
+  g.stroke();
+  g.strokeStyle = 'rgba(202,194,160,0.55)';
+  g.lineWidth = 2;
+  g.setLineDash([14, 16]);
+  g.stroke();
+  g.setLineDash([]);
+
+  // A compact launch-range clearing and runway, centered on the rocket.
+  g.fillStyle = '#777967';
+  g.fillRect(366, 366, 292, 292);
+  g.fillStyle = '#41484a';
+  g.fillRect(466, 170, 92, 684);
+  g.strokeStyle = 'rgba(229,224,196,0.72)';
+  g.lineWidth = 3;
+  g.setLineDash([22, 18]);
+  g.beginPath();
+  g.moveTo(512, 180);
+  g.lineTo(512, 844);
+  g.stroke();
+  g.setLineDash([]);
+  g.strokeStyle = 'rgba(227,210,162,0.52)';
+  g.lineWidth = 3;
+  g.strokeRect(426, 426, 172, 172);
+  g.fillStyle = 'rgba(214,218,196,0.85)';
+  g.beginPath();
+  g.arc(512, 512, 15, 0, Math.PI * 2);
+  g.fill();
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 function makeGridTexture() {
   const size = 1024;
   const c = document.createElement('canvas');
@@ -8,33 +80,21 @@ function makeGridTexture() {
   const g = c.getContext('2d');
   const cx = size / 2, cy = size / 2;
   g.clearRect(0, 0, size, size);
-  const grad = g.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.5);
-  grad.addColorStop(0, 'rgba(160,190,220,0.30)');
-  grad.addColorStop(0.45, 'rgba(150,180,210,0.12)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, size, size);
-  g.strokeStyle = 'rgba(96,132,168,0.34)';
-  g.lineWidth = 1.6;
-  for (let i = 1; i <= 9; i++) {
+  g.strokeStyle = 'rgba(183,211,225,0.12)';
+  g.lineWidth = 1;
+  for (let i = 1; i <= 8; i++) {
     g.beginPath();
-    g.arc(cx, cy, (size * 0.47 * i) / 9, 0, Math.PI * 2);
+    g.arc(cx, cy, (size * 0.47 * i) / 8, 0, Math.PI * 2);
     g.stroke();
   }
-  g.strokeStyle = 'rgba(96,132,168,0.18)';
-  g.lineWidth = 1.2;
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
+  g.strokeStyle = 'rgba(183,211,225,0.08)';
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
     g.beginPath();
     g.moveTo(cx + Math.cos(a) * size * 0.05, cy + Math.sin(a) * size * 0.05);
     g.lineTo(cx + Math.cos(a) * size * 0.47, cy + Math.sin(a) * size * 0.47);
     g.stroke();
   }
-  g.strokeStyle = 'rgba(60,96,132,0.55)';
-  g.lineWidth = 2.4;
-  g.beginPath();
-  g.arc(cx, cy, size * 0.06, 0, Math.PI * 2);
-  g.stroke();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -213,6 +273,14 @@ export function createScene(canvas) {
   camera.position.set(7, 3.5, 9);
 
 
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(300, 300),
+    new THREE.MeshStandardMaterial({ map: makeGroundTexture(), roughness: 1, metalness: 0 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.04;
+  scene.add(ground);
+
   const grid = new THREE.Mesh(
     new THREE.PlaneGeometry(300, 300),
     new THREE.MeshBasicMaterial({ map: makeGridTexture(), transparent: true, depthWrite: false })
@@ -333,10 +401,10 @@ export function createScene(canvas) {
     const rp = rocket.position;
     const rq = rocket.quaternion;
     if (mode === 'chase') {
-      desiredPos.copy(new THREE.Vector3(0, 2.1, 9.2).applyQuaternion(rq)).add(rp);
-      desiredTarget.copy(rp).add(new THREE.Vector3(0, 1.2, 0).applyQuaternion(rq));
+      desiredPos.copy(new THREE.Vector3(0, 3.2, 14.5).applyQuaternion(rq)).add(rp);
+      desiredTarget.copy(rp).add(new THREE.Vector3(0, 1.8, 0).applyQuaternion(rq));
     } else if (mode === 'ground') {
-      desiredPos.set(rp.x + 13, 1.4, rp.z + 13);
+      desiredPos.set(rp.x + 13, rp.y + 15, rp.z + 13);
       desiredTarget.copy(rp);
     } else if (mode === 'cockpit') {
       desiredPos.copy(new THREE.Vector3(0, 2.9, 0).applyQuaternion(rq)).add(rp);
