@@ -96,6 +96,9 @@ export class FlightSim {
     this._burnStart = undefined;
     this.battPct = undefined;
     this._lastExternalT = undefined;
+    this._externalAscentAlt = null;
+    this._externalLastAlt = null;
+    this._externalDescendSamples = 0;
     this.tilt = 0;
     this.tiltAlarm = false;
     this._tiltAcc = 0;
@@ -223,7 +226,29 @@ export class FlightSim {
       this.pos.x += (Math.sin(r.yaw * DEG) * horiz * dt) / METERS_PER_UNIT;
       this.pos.z += (-Math.cos(r.yaw * DEG) * horiz * dt) / METERS_PER_UNIT;
     }
-    this.pos.y = r.alt / METERS_PER_UNIT;
+    const measuredAlt = Math.max(0, Number(r.alt) || 0);
+    const previousAlt = this._externalLastAlt;
+    const altitudeDelta = previousAlt === null ? 0 : measuredAlt - previousAlt;
+    const moving = Number(r.vel) > 0.5;
+    if (!this._externalAscentAlt && moving && altitudeDelta > 0.1) {
+      this._externalAscentAlt = Math.max(previousAlt ?? measuredAlt, measuredAlt);
+      this._externalDescendSamples = 0;
+    }
+    if (this._externalAscentAlt !== null) {
+      if (altitudeDelta < -1) this._externalDescendSamples += 1;
+      else this._externalDescendSamples = 0;
+      if (this._externalDescendSamples >= 3) {
+        this._externalAscentAlt = null;
+        this._externalDescendSamples = 0;
+        this.pos.y = measuredAlt / METERS_PER_UNIT;
+      } else {
+        this._externalAscentAlt = Math.max(this._externalAscentAlt, measuredAlt);
+        this.pos.y = this._externalAscentAlt / METERS_PER_UNIT;
+      }
+    } else {
+      this.pos.y = measuredAlt / METERS_PER_UNIT;
+    }
+    this._externalLastAlt = measuredAlt;
     this.vel.copy(this.axis).multiplyScalar(r.vel);
     this.maxSpeed = Math.max(this.maxSpeed, r.vel);
     if (r.alt > this.maxAlt) this.maxAlt = r.alt;
