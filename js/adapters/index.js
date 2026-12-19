@@ -24,7 +24,7 @@ registerParser('json-line', jsonLine);
 registerParser('keyvalue', keyValue);
 
 export { registerParser, getParser, detectParser, listParsers, parserNames } from './parsers/registry.js';
-export { MODEL_FIELDS, MODEL_FIELD_LABELS, makeSample, modelValue, hasValue, TelemetryModel } from './model.js';
+export { MODEL_FIELDS, MODEL_FIELD_LABELS, makeSample, modelValue, hasValue, flightStateFromModel, TelemetryModel } from './model.js';
 export { DeviceAdapterSystem, SOURCES } from './adapter.js';
 export { PhoneTransport } from './transports/phone.js';
 export { SimulatorTransport } from './transports/simulator.js';

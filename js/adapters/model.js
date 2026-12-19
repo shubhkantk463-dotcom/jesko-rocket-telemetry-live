@@ -82,6 +82,59 @@ export function modelValue(v, digits, unit) {
 }
 
 /**
+ * Project the common model into the legacy flight-view shape used by existing
+ * screens and subsystem calculations. This is deliberately a one-way view:
+ * renderers consume this projection, never a parser or transport directly.
+ * Optional values remain undefined when the model does not carry them.
+ */
+export function flightStateFromModel(sample, previous) {
+  const s = sample || makeSample(null);
+  const x = s.extra || {};
+  const prev = previous || {};
+  const take = (value, fallback) => hasValue(value) ? value : fallback;
+  const pitch = take(s.pitch, 90);
+  const yaw = take(s.yaw, 0);
+  const elev = pitch * Math.PI / 180;
+  const azim = yaw * Math.PI / 180;
+  const state = {
+    t: take(s.t, 0),
+    phase: take(s.state, 'idle'),
+    alt: take(s.alt_m, 0),
+    vel: take(s.vel_ms, 0),
+    vs: take(x.vspeed_ms, 0),
+    elev: pitch,
+    bank: take(s.roll, 0),
+    hdg: yaw,
+    yawRate: take(x.yaw_rate_dps, 0),
+    g: take(x.gload, 1),
+    q: take(x.q_pa, 0),
+    fuelPct: take(x.fuel_pct, 1),
+    thrust: take(x.thrust_n, 0),
+    mass: take(x.mass_kg, 0),
+    downrange: take(x.downrange_m, 0),
+    apogee: take(x.apogee_m, 0),
+    maxAlt: take(x.max_alt_m, 0),
+    tilt: take(x.tilt_deg, 0),
+    tiltAlarm: !!x.tilt_alarm,
+    px: take(x.px, 0), py: take(x.py, 0), pz: take(x.pz, 0),
+    vx: take(x.vx, 0), vy: take(x.vy, 0), vz: take(x.vz, 0),
+    link: take(x.link_state, 'local'),
+    hz: take(x.sensor_hz, 0),
+    linkCode: x.link_code,
+    battPct: hasValue(x.batt_pct) ? x.batt_pct : undefined,
+    fc: x.fc || prev.fc || { state: 'idle', baud: 0, good: 0, bad: 0 },
+    path: prev.path || [],
+    cfg: prev.cfg,
+    fuel: take(x.fuel_kg, 0),
+    axis: { x: Math.cos(elev) * Math.sin(azim), y: Math.sin(elev), z: -Math.cos(elev) * Math.cos(azim) },
+    pos: { x: take(x.px, 0), y: take(x.py, 0), z: take(x.pz, 0) },
+    velVector: { x: take(x.vx, 0), y: take(x.vy, 0), z: take(x.vz, 0) }
+  };
+  state.vel = take(s.vel_ms, Math.hypot(state.vx, state.vy, state.vz));
+  return state;
+}
+
+/**
  * The common model. One live sample, every panel reads from here.
  */
 export class TelemetryModel {

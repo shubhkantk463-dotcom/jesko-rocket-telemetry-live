@@ -15,6 +15,7 @@ import { Chart } from './hud.js';
 import { mountRulesPanel } from './rules-panel.js';
 import { mountFlightReport } from './flight-report.js';
 import { mountAdapterPanel as mountAdapterPanelUI } from './adapters/panel.js';
+import { flightStateFromModel } from './adapters/model.js';
 
 const $ = id => document.getElementById(id);
 
@@ -77,7 +78,7 @@ function applyFlightState(st) {
   remote.gLoad = st.g || 1;
   remote.q = st.q || 0;
   remote.fuelPct = st.fuelPct === undefined ? 1 : st.fuelPct;
-  if (st.battPct !== undefined) remote.battPct = st.battPct;
+  remote.battPct = st.battPct;
   if (st.fc) remote.fc = st.fc;
   remote.thrustN = st.thrust || 0;
   remote.mass = st.mass || 180;
@@ -142,13 +143,16 @@ store.subscribe(KEYS.path, function (data) {
   if (data && data.pts) remote.path = data.pts;
 });
 
-/* the flight itself */
-store.subscribe(KEYS.flight, function (st, origin) {
+/* The common model is the sole telemetry input for every mission panel. */
+store.subscribe(KEYS.telemetry, function (frame, origin) {
+  if (!frame || !frame.sample) return;
   syncMs = origin === 'remote' ? 1 : 2;
   setText('cSync', syncMs === 1 ? 'LIVE' : 'LOCAL');
+  const st = flightStateFromModel(frame.sample, remote);
   applyFlightState(st);
-  systems.update(0.1, remote, { state: st && st.link === 'PHONE' ? 'connected' : 'local' });
-  panels.update(remote, { state: st && st.link === 'PHONE' ? 'connected' : 'local' });
+  const linkInfo = { state: String(st.link).toLowerCase() === 'connected' ? 'connected' : 'local' };
+  systems.update(0.1, remote, linkInfo);
+  panels.update(remote, linkInfo);
 });
 
 /* ---------------- commands back to the dashboard ---------------- */

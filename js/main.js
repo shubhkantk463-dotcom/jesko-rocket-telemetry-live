@@ -109,7 +109,17 @@ function physicsFrame() {
       downrange_m: sim.downrange,
       q_pa: sim.q,
       tilt_deg: sim.tilt,
-      yaw_rate_dps: sim.yawRate
+      tilt_alarm: sim.tiltAlarm,
+      yaw_rate_dps: sim.yawRate,
+      max_alt_m: sim.maxAlt,
+      fuel_kg: sim.fuel,
+      batt_pct: sim.battPct,
+      px: sim.pos.x, py: sim.pos.y, pz: sim.pos.z,
+      vx: sim.vel.x, vy: sim.vel.y, vz: sim.vel.z,
+      link_state: app.linkState,
+      link_code: link.code,
+      sensor_hz: app.sensorHz,
+      fc: app.serialStatus
     }
   };
 }
@@ -556,10 +566,12 @@ function frame(now) {
   if (uiAcc > 0.07) { uiAcc = 0; updateUI(); }
   captureActualFlight();  if (chartAcc > 0.1) {
     chartAcc = 0;
-    chartAtt.push(sim.elev); chartAtt.draw();
-    chartAlt.push(sim.altitude); chartAlt.draw();
-    chartG.push(sim.gLoad); chartG.draw();
-    chartSensor.push(app.sensor ? (app.sensor.elev || 0) : 0); chartSensor.draw();
+    const sample = telemetry.get();
+    const extra = sample.extra || {};
+    chartAtt.push(hasValue(sample.pitch) ? sample.pitch : 0); chartAtt.draw();
+    chartAlt.push(hasValue(sample.alt_m) ? sample.alt_m : 0); chartAlt.draw();
+    chartG.push(hasValue(extra.gload) ? extra.gload : 0); chartG.draw();
+    chartSensor.push(hasValue(sample.pitch) ? sample.pitch : 0); chartSensor.draw();
   }
   daAcc += rawDt;
   if (daAcc > 0.25) {
@@ -599,19 +611,19 @@ function frame(now) {
 }
 
 function updateUI() {
-  const t = sim.time;
   /* every panel reads the common data model */
   const m = telemetry.get();
   const x = m.extra || {};
+  const t = hasValue(m.t) ? m.t : 0;
   const mm = String(Math.floor(t / 60)).padStart(2, '0');
   const ss = (t % 60).toFixed(1).padStart(4, '0');
   $('clock').textContent = mm + ':' + ss;
-  $('phaseChip').textContent = sim.phase.toUpperCase();
-  $('hudPhase').textContent = sim.phase.toUpperCase();
-  $('hudAlt').textContent = Math.round(sim.altitude);
+  $('phaseChip').textContent = modelValue(m.state).toUpperCase();
+  $('hudPhase').textContent = modelValue(m.state).toUpperCase();
+  $('hudAlt').textContent = modelValue(m.alt_m, 0);
 
-  $('angleBig').innerHTML = modelValue(m.pitch, 1) + '&deg;';
-  $('mPitch').textContent = modelValue(90 - m.pitch, 1) + (hasValue(m.pitch) ? '\u00b0' : '');
+  $('angleBig').textContent = hasValue(m.pitch) ? m.pitch.toFixed(1) + '\u00b0' : 'N/A';
+  $('mPitch').textContent = hasValue(m.pitch) ? (90 - m.pitch).toFixed(1) + '\u00b0' : 'N/A';
   $('mRoll').textContent = modelValue(m.roll, 1) + (hasValue(m.roll) ? '\u00b0' : '');
   $('mHdg').textContent = (hasValue(m.yaw) ? String(Math.round(m.yaw)).padStart(3, '0') : 'N/A') + (hasValue(m.yaw) ? '\u00b0' : '');
   $('mYawRate').textContent = modelValue(x.yaw_rate_dps, 1) + (hasValue(x.yaw_rate_dps) ? '\u00b0/s' : '');
@@ -620,32 +632,34 @@ function updateUI() {
   $('sVel').textContent = modelValue(m.vel_ms, 1);
   $('sVs').textContent = modelValue(x.vspeed_ms, 1);
   $('sG').textContent = modelValue(x.gload, 2);
-  $('sThrust').textContent = String(Math.round(x.thrust_n || 0));
-  $('sMass').textContent = String(Math.round(x.mass_kg || 0));
-  $('sApo').textContent = String(Math.round(x.apogee_m || 0));
-  $('sDown').textContent = String(Math.round(x.downrange_m || 0));
-  $('sQ').textContent = String(Math.round(x.q_pa || 0));
-  $('sAltMax').textContent = Math.round(sim.maxAlt);
-  $('fuelBar').style.width = (sim.fuelPct * 100).toFixed(0) + '%';
-  $('fuelPct').textContent = Math.round(sim.fuelPct * 100) + '%';
+  $('sThrust').textContent = modelValue(x.thrust_n, 0);
+  $('sMass').textContent = modelValue(x.mass_kg, 0);
+  $('sApo').textContent = modelValue(x.apogee_m, 0);
+  $('sDown').textContent = modelValue(x.downrange_m, 0);
+  $('sQ').textContent = modelValue(x.q_pa, 0);
+  $('sAltMax').textContent = modelValue(x.max_alt_m, 0);
+  const fuelPct = hasValue(x.fuel_pct) ? clamp(x.fuel_pct, 0, 1) : null;
+  $('fuelBar').style.width = (fuelPct === null ? 0 : fuelPct * 100).toFixed(0) + '%';
+  $('fuelPct').textContent = fuelPct === null ? 'N/A' : Math.round(fuelPct * 100) + '%';
 
-  const liveTransport = adapter.transport();
-  $('sHz').textContent = Math.round(liveTransport && liveTransport.rate ? liveTransport.rate() : 0) + ' Hz';
+  $('sHz').textContent = hasValue(x.sensor_hz) ? Math.round(x.sensor_hz) + ' Hz' : 'N/A';
   $('sAngle').textContent = modelValue(m.pitch, 1) + (hasValue(m.pitch) ? '\u00b0' : '');
   $('sAx').textContent = modelValue(m.accel_x, 2);
   $('sAy').textContent = modelValue(m.accel_y, 2);
   $('sAz').textContent = modelValue(m.accel_z, 2);
   $('sDrift').textContent = hasValue(m.accel_y) ? Math.abs(m.accel_y + 9.81).toFixed(2) : 'N/A';
 
-  drawADI($('adi'), 90 - sim.elev, sim.bank);
+  drawADI($('adi'), hasValue(m.pitch) ? 90 - m.pitch : 0, hasValue(m.roll) ? m.roll : 0);
 
   // live tilt vs the configured safe-tilt limit
   const tc = $('vcTiltChip');
   if (tc) {
-    tc.className = 'vc-chip ' + (sim.tiltAlarm ? 'bad' : 'ok');
-    tc.innerHTML = sim.tiltAlarm
-      ? 'Tilt limit <b>exceeded ' + sim.tilt.toFixed(1) + '\u00b0</b>'
-      : 'Tilt <b>' + sim.tilt.toFixed(1) + '\u00b0</b>';
+    const tilt = hasValue(x.tilt_deg) ? x.tilt_deg : null;
+    const overLimit = !!x.tilt_alarm;
+    tc.className = 'vc-chip ' + (overLimit ? 'bad' : 'ok');
+    tc.innerHTML = tilt === null ? 'Tilt <b>N/A</b>' : (overLimit
+      ? 'Tilt limit <b>exceeded ' + tilt.toFixed(1) + '\u00b0</b>'
+      : 'Tilt <b>' + tilt.toFixed(1) + '\u00b0</b>');
   }
 
   // HUD markers

@@ -12,6 +12,7 @@ import { mountSerialPanel } from './serial-panel.js';
 import { mountRulesPanel } from './rules-panel.js';
 import { mountFlightReport } from './flight-report.js';
 import { mountAdapterPanel as mountAdapterPanelUI } from './adapters/panel.js';
+import { flightStateFromModel } from './adapters/model.js';
 
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180;
@@ -33,7 +34,9 @@ let logShown = 0;
 
 const viewState = { ghost: true, trail: true, grid: true };
 
-store.subscribe(KEYS.flight, function (s) { if (s) st = s; });
+store.subscribe(KEYS.telemetry, function (frame) {
+  if (frame && frame.sample) st = flightStateFromModel(frame.sample, st);
+});
 store.subscribe(KEYS.path, function (p) { if (p && p.pts) { pathPts = p.pts; trailDirty = true; } });
 store.subscribe(KEYS.track, function (tr) { if (tr) track = tr; });
 store.subscribe(KEYS.events, function (ev) {

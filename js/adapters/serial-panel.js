@@ -20,7 +20,7 @@ const LABEL = {
   connected: 'Connected',
   reconnecting: 'Reconnecting...',
   disconnected: 'Disconnected',
-  unsupported: 'Web Serial is not supported in this browser - use Chrome or Edge on a desktop computer',
+  unsupported: 'Web Serial needs desktop Chrome or Edge on HTTPS or localhost. Use the fake-data test in other browsers.',
   error: 'Connection error'
 };
 
@@ -60,7 +60,7 @@ export function mountSerialDevicePanel(opts) {
       badEl.textContent = String(s.bad || 0);
       badEl.className = (s.bad || 0) > 0 ? 'da-v warn' : 'da-v';
     }
-    if (connectBtn) connectBtn.disabled = (state === 'connecting');
+    if (connectBtn) connectBtn.disabled = (state === 'connecting' || s.supported === false);
     if (disconnectBtn) disconnectBtn.disabled = (state === 'idle' || state === 'unsupported');
     if (fakeBtn) fakeBtn.textContent = s.fake ? 'Stop fake data' : 'Test with fake serial data';
     if (baudSel && s.baud && baudSel.value !== String(s.baud)) baudSel.value = String(s.baud);

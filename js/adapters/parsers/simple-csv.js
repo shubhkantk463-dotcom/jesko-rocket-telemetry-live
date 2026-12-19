@@ -1,8 +1,6 @@
 /*
  * Parser: Simple CSV.
  *
- * One reading per line:
- *
  *   t,alt,vel,pitch,roll,yaw,batt
  *
  *   t      mission elapsed time (s)
@@ -13,33 +11,55 @@
  *   yaw    heading (deg)
  *   batt   battery state of charge (%)
  *
- * A line that is short, that has a gap or that carries something else than
- * a number is ignored - it never reaches a panel.
- *
- * The battery is a percentage and not a voltage, so batt_v stays null and
- * the percentage travels in the extra part of the sample.
+ * A short, incomplete, non-numeric, or out-of-range reading is ignored.
+ * Battery percent is kept in extra; batt_v remains null because the input
+ * does not provide a battery voltage.
  */
 import { makeSample } from '../model.js';
+
+const HEADER = 't,alt,vel,pitch,roll,yaw,batt';
+
+/** Shared validation used by both the adapter parser and Web Serial link. */
+export function parseSimpleCsvLine(line) {
+  const raw = String(line == null ? '' : line).trim();
+  if (!raw) return { ok: false, reason: 'empty', silent: true };
+  if (raw.toLowerCase().replace(/\s+/g, '') === HEADER) {
+    return { ok: false, reason: 'header', silent: true, header: true };
+  }
+  if (raw.length > 240) return { ok: false, reason: 'too long' };
+  const parts = raw.split(',');
+  if (parts.length !== 7) return { ok: false, reason: 'expected 7 fields, got ' + parts.length };
+  const values = [];
+  for (let i = 0; i < parts.length; i++) {
+    const value = parts[i].trim();
+    if (!value) return { ok: false, reason: 'empty field ' + (i + 1) };
+    const number = Number(value);
+    if (!Number.isFinite(number)) return { ok: false, reason: 'field ' + (i + 1) + ' is not a number' };
+    values.push(number);
+  }
+  if (values[0] < 0) return { ok: false, reason: 'negative time' };
+  if (values[1] < -1) return { ok: false, reason: 'negative altitude' };
+  if (values[2] < 0) return { ok: false, reason: 'negative speed' };
+  if (values[6] < 0 || values[6] > 100) return { ok: false, reason: 'battery out of range' };
+  return { ok: true, values, raw };
+}
 
 export const simpleCsv = {
   label: 'Simple CSV - t,alt,vel,pitch,roll,yaw,batt',
 
   detect(line) {
-    const p = String(line == null ? '' : line).trim().split(',');
-    if (p.length !== 7) return false;
-    for (let i = 0; i < p.length; i++) {
-      if (p[i].trim() === '' || !isFinite(Number(p[i]))) return false;
-    }
-    return true;
+    const result = parseSimpleCsvLine(line);
+    return result.ok || !!result.header;
+  },
+
+  isHeader(line) {
+    return !!parseSimpleCsvLine(line).header;
   },
 
   parse(line) {
-    const raw = String(line == null ? '' : line).trim();
-    const p = raw.split(',').map(function (x) { return Number(x.trim()); });
-    if (p.length !== 7) return null;
-    for (let i = 0; i < p.length; i++) {
-      if (raw.split(',')[i].trim() === '' || !isFinite(p[i])) return null;
-    }
+    const result = parseSimpleCsvLine(line);
+    if (!result.ok) return null;
+    const p = result.values;
     const sample = makeSample({
       t: p[0],
       alt_m: p[1],
@@ -49,6 +69,6 @@ export const simpleCsv = {
       yaw: p[5],
       state: 'serial device'
     }, { batt_pct: p[6] });
-    return { sample: sample, extra: sample.extra };
+    return { sample, extra: sample.extra };
   }
 };

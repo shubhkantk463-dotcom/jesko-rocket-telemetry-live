@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111e">
+  <title>ESP32 Rocket Telemetry | JESKO</title>
+  <style>
+    :root { color-scheme: dark; --bg:#07111e; --panel:#101d2d; --line:#253a51; --ink:#e7f0fb; --muted:#a8bbcf; --cyan:#54d8f2; --green:#54e1ad; --amber:#ffc16b; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at top right,#102c40 0,transparent 42%),var(--bg); color:var(--ink); font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif; }
+    a { color:var(--cyan); }
+    .wrap { width:min(1080px,calc(100% - 32px)); margin:auto; }
+    header { padding:24px 0; border-bottom:1px solid var(--line); }
+    .nav { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+    .brand { font-weight:800; letter-spacing:.12em; color:var(--cyan); }
+    .nav a { text-decoration:none; margin-left:18px; font-size:.9rem; }
+    .hero { padding:64px 0 42px; }
+    .eyebrow { color:var(--green); text-transform:uppercase; font:700 .76rem ui-monospace,monospace; letter-spacing:.16em; }
+    h1 { max-width:780px; margin:12px 0; font-size:clamp(2.2rem,6vw,4.2rem); line-height:1.04; letter-spacing:-.045em; }
+    h2 { margin:0 0 14px; font-size:1.4rem; }
+    h3 { margin:22px 0 8px; color:var(--cyan); font-size:1rem; }
+    .lead { max-width:730px; color:var(--muted); font-size:1.1rem; }
+    .actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:24px; }
+    .button { display:inline-block; padding:11px 16px; border:1px solid var(--cyan); border-radius:8px; color:#04111b; background:var(--cyan); text-decoration:none; font-weight:800; }
+    .button.secondary { color:var(--ink); background:transparent; border-color:var(--line); }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:20px 0 56px; }
+    section,.card { border:1px solid var(--line); border-radius:14px; background:rgba(16,29,45,.9); padding:22px; }
+    .wide { grid-column:1/-1; }
+    p,li { color:var(--muted); }
+    ul,ol { padding-left:22px; }
+    li+li { margin-top:7px; }
+    code,pre { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    code { color:#bceefa; }
+    pre { overflow:auto; padding:15px; border:1px solid var(--line); border-radius:9px; background:#07101a; color:#d9eafa; font-size:.9rem; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { border-bottom:1px solid var(--line); padding:10px 8px; text-align:left; vertical-align:top; }
+    th { color:var(--green); font-size:.86rem; }
+    td { color:var(--muted); }
+    .notice { border-left:3px solid var(--amber); padding:10px 14px; background:#2a2419; color:#f1dfbd; border-radius:4px; }
+    .csv { color:var(--green); font:700 1rem ui-monospace,monospace; word-break:break-word; }
+    footer { padding:20px 0 40px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+    @media(max-width:720px) { .grid { grid-template-columns:1fr; } .wide { grid-column:auto; } .hero { padding-top:42px; } .nav a { margin:0 14px 0 0; } }
+  </style>
+</head>
+<body>
+  <header><div class="wrap nav"><div class="brand">JESKO / FIELD GUIDE</div><nav><a href="index.html">Ground station</a><a href="README.md">Project docs</a></nav></div></header>
+  <main class="wrap">
+    <div class="hero">
+      <div class="eyebrow">ESP32 · BMP280 · MPU6050 / BNO055</div>
+      <h1>USB rocket telemetry, one clean CSV line at 10 Hz.</h1>
+      <p class="lead">Flash the Arduino sketch, let the first second establish pad pressure as 0 m, then connect the ESP32 USB serial port to the JESKO Serial Device panel.</p>
+      <div class="actions"><a class="button" href="firmware/esp32-telemetry/esp32_telemetry.ino" download>Download Arduino sketch</a><a class="button secondary" href="index.html">Open ground station</a></div>
+    </div>
+
+    <div class="grid">
+      <section>
+        <h2>Wiring · ESP32 DevKit</h2>
+        <table><thead><tr><th>ESP32 pin</th><th>Connect to</th></tr></thead><tbody>
+          <tr><td>3V3</td><td>BMP280, MPU6050/BNO055 VCC (3.3 V logic breakout)</td></tr>
+          <tr><td>GND</td><td>All sensor GND; battery divider negative / common ground</td></tr>
+          <tr><td>GPIO 21 · SDA</td><td>BMP280 SDA and selected IMU SDA — same I²C bus</td></tr>
+          <tr><td>GPIO 22 · SCL</td><td>BMP280 SCL and selected IMU SCL — same I²C bus</td></tr>
+          <tr><td>GPIO 34 · ADC1</td><td>Midpoint of battery voltage divider (needed for meaningful batt %)</td></tr>
+          <tr><td>USB</td><td>ESP32 USB port to computer; USB carries serial data and power</td></tr>
+        </tbody></table>
+        <p><b>Address straps:</b> BMP280 SDO to GND = <code>0x76</code>, to 3V3 = <code>0x77</code> (sketch tries both). MPU6050 AD0 to GND = <code>0x68</code>. BNO055 is set to <code>0x28</code>; if ADR selects <code>0x29</code>, change its constructor address in the sketch.</p>
+        <p class="notice">Sensor board ko rocket par is tarah lagao ki uska X-axis rocket ke nose ki direction mein ho. BNO055/MPU6050 ki axes aur pitch sign ko flight se pehle hand-test karke verify karo.</p>
+      </section>
+
+      <section>
+        <h2>Battery sense · 1S Li-ion/LiPo</h2>
+        <pre>Battery + ── 100 kΩ ──┬── GPIO 34
+                       └── 100 kΩ ── GND
+Battery − ───────────────── GND</pre>
+        <p>Yeh 100k/100k divider ADC par battery voltage ka aadha deta hai. Sketch divider ratio se voltage recover karke 3.30–4.20 V ko approximate 0–100% banata hai. Dusre pack ke liye <code>BATTERY_EMPTY_V</code>, <code>BATTERY_FULL_V</code> aur resistor values update karo.</p>
+        <p><b>Safety:</b> GPIO34 par 3.3 V se zyada na aane do. Battery ko ESP32 ke 3V3 pin se power mat do; dev board ke suitable regulated battery input ka use karo. Resistors hamesha battery-positive aur ADC ke beech lagao.</p>
+      </section>
+
+      <section>
+        <h2>Arduino IDE setup</h2>
+        <ol>
+          <li>ESP32 board support install karo, phir Arduino IDE mein apna exact ESP32 board select karo.</li>
+          <li>Library Manager se <b>Adafruit BMP280 Library</b> aur <b>Adafruit Unified Sensor</b> install karo.</li>
+          <li><code>IMU_TYPE</code> ko <code>IMU_MPU6050</code> ya <code>IMU_BNO055</code> set karo; selected sensor ke liye <b>Adafruit MPU6050</b> ya <b>Adafruit BNO055</b> library install karo.</li>
+          <li><code>esp32_telemetry.ino</code> flash karo. Serial Monitor baud 115200 par kholo; sensor theek hon to sirf CSV rows aayengi.</li>
+          <li>Ground station mein <b>Serial Device → 115200 → Connect Device</b> select karo. Chrome/Edge desktop par HTTPS ya localhost use karo.</li>
+        </ol>
+        <p>Startup par 1 second pressure aur MPU gyro bias average hota hai. Rocket is calibration ke dauran stationary pad par ho; pressure average altitude zero hoga.</p>
+      </section>
+
+      <section>
+        <h2>CSV format · 10 Hz</h2>
+        <p class="csv">t,alt,vel,pitch,roll,yaw,batt</p>
+        <pre>0.10,0.00,0.00,89.70,0.02,0.00,96.40
+0.20,0.01,0.03,89.72,0.03,0.00,96.40</pre>
+        <table><tbody>
+          <tr><th>t</th><td>Calibration ke baad elapsed seconds</td></tr>
+          <tr><th>alt</th><td>BMP280 pressure altitude, local pad baseline se metres</td></tr>
+          <tr><th>vel</th><td>Smoothed absolute vertical rate, m/s (pressure se estimate; signed climb/descent nahi)</td></tr>
+          <tr><th>pitch</th><td>Nose elevation: horizontal 0°, vertically up about +90°</td></tr>
+          <tr><th>roll</th><td>Bank angle, degrees</td></tr>
+          <tr><th>yaw</th><td>Heading degrees, 0–360°</td></tr>
+          <tr><th>batt</th><td>Battery estimate, percent</td></tr>
+        </tbody></table>
+      </section>
+
+      <section class="wide">
+        <h2>MPU6050 vs BNO055 · important limits</h2>
+        <ul>
+          <li><b>MPU6050:</b> accelerometer + gyro complementary estimate. Is chip mein magnetometer nahi hai, isliye yaw absolute north nahi hota aur time ke saath drift karega. Roll/yaw signs mount orientation par depend karte hain; apne fixture par calibrate karo.</li>
+          <li><b>BNO055:</b> internal fused orientation aur magnetometer heading use karta hai. Magnetic calibration aur motor/current interference heading ko affect kar sakte hain.</li>
+          <li>BMP280 altitude pressure-based estimate hai; launch vibrations, airflow, temperature aur pressure changes readings ko affect karte hain. Yeh demo/telemetry integration sketch hai—flight-critical navigation ya safety decision ke liye certified system ka replacement nahi.</li>
+          <li>Sensor init fail ho to sketch CSV ke beech debug text nahi bhejta: onboard LED 1 blink = BMP280 issue, 2 blinks = IMU issue. Wiring/address check karo.</li>
+        </ul>
+        <p>Baaki pin, address, battery aur IMU selection settings source file ke top par comments ke saath hain.</p>
+      </section>
+    </div>
+  </main>
+  <footer><div class="wrap">JESKO Flight Dynamics · Arduino sketch and wiring notes · <a href="README.md">Project README</a></div></footer>
+</body>
+</html>

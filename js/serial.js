@@ -18,6 +18,7 @@
  * the shared bus so every screen (and the 3D vehicle) uses the same data.
  */
 import { store, KEYS } from './shared.js';
+import { parseSimpleCsvLine } from './adapters/parsers/simple-csv.js';
 
 export const SERIAL_HEADER = 't,alt,vel,pitch,roll,yaw,batt';
 export const SERIAL_EXAMPLE = '12.50,148.20,91.70,71.40,-2.60,183.50,97.20';
@@ -28,34 +29,33 @@ export const BAUD_RATES = [
 
 export const STALE_MS = 1500;
 
+/** Web Serial is intentionally limited to supported desktop Chrome and Edge. */
+export function supportsWebSerial(nav) {
+  const n = nav || (typeof navigator !== 'undefined' ? navigator : null);
+  if (!n || !n.serial) return false;
+  const ua = String(n.userAgent || '');
+  const edge = /Edg\/[\d.]+/.test(ua);
+  const chrome = /Chrome\/[\d.]+/.test(ua) && !/(Edg|OPR|Vivaldi|Brave|Chromium)\//.test(ua) && !n.brave;
+  const touchMac = n.platform === 'MacIntel' && Number(n.maxTouchPoints) > 1;
+  const mobile = !!(n.userAgentData && n.userAgentData.mobile) ||
+    /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua) || touchMac;
+  return !mobile && (edge || chrome);
+}
+
 /**
  * Parse one CSV line into a reading.
  * Returns { ok: true, reading } or { ok: false, reason }.
  */
 export function parseLine(line) {
-  const raw = String(line == null ? '' : line).trim();
-  if (!raw) return { ok: false, reason: 'empty', silent: true };
-  if (raw.length > 240) return { ok: false, reason: 'too long' };
-  const parts = raw.split(',');
-  if (parts.length !== 7) return { ok: false, reason: 'expected 7 fields, got ' + parts.length };
-  const nums = [];
-  for (let i = 0; i < parts.length; i++) {
-    const p = parts[i].trim();
-    if (p === '') return { ok: false, reason: 'empty field ' + (i + 1) };
-    const n = Number(p);
-    if (!isFinite(n)) return { ok: false, reason: 'field ' + (i + 1) + ' is not a number' };
-    nums.push(n);
-  }
-  if (nums[0] < 0) return { ok: false, reason: 'negative time' };
-  if (nums[1] < -1) return { ok: false, reason: 'negative altitude' };
-  if (nums[2] < 0) return { ok: false, reason: 'negative speed' };
-  if (nums[6] < 0 || nums[6] > 100) return { ok: false, reason: 'battery out of range' };
+  const result = parseSimpleCsvLine(line);
+  if (!result.ok) return result;
+  const nums = result.values;
   return {
     ok: true,
     reading: {
       t: nums[0], alt: nums[1], vel: nums[2],
       pitch: nums[3], roll: nums[4], yaw: nums[5], batt: nums[6],
-      raw: raw, ts: Date.now()
+      raw: result.raw, ts: Date.now()
     }
   };
 }
@@ -68,12 +68,15 @@ export class SerialLink {
      * needs the line itself, not only the reading this class makes */
     this.onLine = opts.onLine || function () {};
     this.onStatus = opts.onStatus || function () {};
-    this.supported = typeof navigator !== 'undefined' && !!navigator.serial;
+    this.supported = supportsWebSerial();
     this.state = this.supported ? 'idle' : 'unsupported';
     this.baud = opts.baud || 115200;
     this.port = null;
     this.reader = null;
     this.keepReading = false;
+    this.connectedAt = 0;
+    this.reconnectToken = 0;
+    this.watchedPorts = new WeakSet();
     this.decoder = new TextDecoder();
     this.buffer = '';
     this.good = 0;
@@ -107,34 +110,48 @@ export class SerialLink {
   /* ---------------- Web Serial ---------------- */
   async connect(baud) {
     if (!this.supported) {
-      this.status('unsupported', { message: 'Web Serial is not available in this browser' });
+      this.status('unsupported', { message: 'Use desktop Chrome or Edge on HTTPS or localhost for Web Serial' });
       return false;
     }
     if (baud) this.baud = baud;
+    const token = ++this.reconnectToken;
     this.status('connecting');
     try {
       if (!this.port) {
-        this.port = await navigator.serial.requestPort();
+        const port = await navigator.serial.requestPort();
+        if (token !== this.reconnectToken) return false;
+        this.port = port;
         this.portLabel = 'USB serial';
-        this.port.addEventListener('disconnect', () => {
-          this.keepReading = false;
-          this.status('reconnecting', { message: 'Device disconnected - reconnecting' });
-          this.reconnect();
-        });
+        this.watchPort(port);
       }
+      if (token !== this.reconnectToken) return false;
       await this.openPort();
       return true;
     } catch (err) {
+      if (token !== this.reconnectToken) return false;
       const msg = err && err.name === 'NotFoundError' ? 'No port selected' : (err && err.message) || 'Could not open the port';
       this.status('error', { message: msg });
       return false;
     }
   }
 
+  watchPort(port) {
+    if (!port || this.watchedPorts.has(port)) return;
+    this.watchedPorts.add(port);
+    port.addEventListener('disconnect', () => {
+      if (this.state === 'idle') return;
+      this.keepReading = false;
+      this.status('reconnecting', { message: 'Device disconnected - reconnecting' });
+      this.reconnect();
+    });
+  }
+
   async openPort() {
     if (!this.port) return false;
     await this.port.open({ baudRate: this.baud });
     this.keepReading = true;
+    this.connectedAt = Date.now();
+    this.lastPacketAt = 0;
     this.status('connected', { message: 'Connected at ' + this.baud + ' baud' });
     this.readLoop();
     this.startWatchdog();
@@ -159,7 +176,9 @@ export class SerialLink {
   }
 
   async disconnect() {
+    ++this.reconnectToken;
     this.keepReading = false;
+    this.connectedAt = 0;
     this.stopWatchdog();
     try { if (this.reader) { await this.reader.cancel(); this.reader.releaseLock(); } } catch (e) { }
     try { if (this.port) await this.port.close(); } catch (e) { }
@@ -170,24 +189,23 @@ export class SerialLink {
 
   async reconnect() {
     if (!this.supported) return;
+    const token = ++this.reconnectToken;
     for (let i = 0; i < 30; i++) {
       await new Promise(r => setTimeout(r, 1000));
+      if (token !== this.reconnectToken || this.state === 'idle') return;
       if (this.keepReading) return;
       try {
         const ports = await navigator.serial.getPorts();
+        if (token !== this.reconnectToken || this.state === 'idle') return;
         if (ports && ports.length) {
           this.port = ports[0];
-          this.port.addEventListener('disconnect', () => {
-            this.keepReading = false;
-            this.status('reconnecting', { message: 'Device disconnected - reconnecting' });
-            this.reconnect();
-          });
+          this.watchPort(this.port);
           await this.openPort();
           return;
         }
       } catch (e) { /* keep trying */ }
     }
-    this.status('error', { message: 'Could not reconnect the device' });
+    if (token === this.reconnectToken) this.status('error', { message: 'Could not reconnect the device' });
   }
 
   /* ---------------- fake device ---------------- */
@@ -195,6 +213,8 @@ export class SerialLink {
     this.stopFake();
     this.fake = true;
     this.fakeT = 0;
+    this.connectedAt = Date.now();
+    this.lastPacketAt = 0;
     this.status('connected', { message: 'Fake flight computer - ' + this.baud + ' baud' });
     this.fakeTimer = setInterval(() => {
       this.fakeT += 0.05;
@@ -249,11 +269,12 @@ export class SerialLink {
     this.lastPacketAt = Date.now();
     store.set(KEYS.serial, res.reading, { persist: false });
     this.onReading(res.reading);
-    // keep the counters on the shared bus fresh without flooding it
+    // A valid packet is proof the stream recovered after the stale timeout.
+    const recovered = this.state === 'reconnecting' && (this.keepReading || this.fake);
     const now = Date.now();
-    if (now - this.lastStatusAt > 250) {
+    if (recovered || now - this.lastStatusAt > 250) {
       this.lastStatusAt = now;
-      this.status(this.state === 'connected' ? 'connected' : this.state);
+      this.status((this.keepReading || this.fake) ? 'connected' : this.state);
     }
   }
 
@@ -264,14 +285,17 @@ export class SerialLink {
   }
 
   /* ---------------- watchdog ---------------- */
+  checkWatchdog(now) {
+    const lastSeen = this.lastPacketAt || this.connectedAt;
+    const currentTime = now === undefined ? Date.now() : now;
+    if (lastSeen && currentTime - lastSeen > STALE_MS && this.state === 'connected') {
+      this.status('reconnecting', { message: 'No data for ' + (STALE_MS / 1000) + ' s - reconnecting' });
+    }
+  }
+
   startWatchdog() {
     this.stopWatchdog();
-    this.watchdog = setInterval(() => {
-      if (!this.lastPacketAt) return;
-      if (Date.now() - this.lastPacketAt > STALE_MS && this.state === 'connected') {
-        this.status('reconnecting', { message: 'No data for ' + (STALE_MS / 1000) + ' s - reconnecting' });
-      }
-    }, 400);
+    this.watchdog = setInterval(() => this.checkWatchdog(), 400);
   }
 
   stopWatchdog() {
