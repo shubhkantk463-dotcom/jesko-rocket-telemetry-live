@@ -131,10 +131,10 @@ t,alt,vel,pitch,roll,yaw,batt
 If the browser has no Web Serial support the panel says so plainly and points
 at the fake data test.
 
-For an ESP32 flight-computer build, the [wiring guide and Arduino sketch](esp32-telemetry.html)
-cover BMP280 pressure altitude plus MPU6050 or BNO055 attitude data. Download
-[`esp32_telemetry.ino`](firmware/esp32-telemetry/esp32_telemetry.ino) and choose
-115200 baud in the Serial Device panel.
+For an ESP32 flight-computer build, the [student setup builder, wiring guide and Arduino sketch](esp32-telemetry.html)
+cover BMP280 pressure altitude plus MPU6050 or BNO055 attitude data. Choose
+sensor/pins in the page to configure and download the `.ino`, flash it with
+Arduino IDE, then choose 115200 baud in the Serial Device panel.
 
 ---
 
@@ -411,7 +411,7 @@ Chrome block motion sensors on plain `http://` origins.
 Run the Device Adapter System checks with Node.js 22.7 or newer:
 
 ```bash
-node --experimental-default-type=module --test tests/adapters.test.mjs
+node --experimental-default-type=module --test tests/*.test.mjs
 ```
 
 ---

@@ -39,8 +39,15 @@
     td { color:var(--muted); }
     .notice { border-left:3px solid var(--amber); padding:10px 14px; background:#2a2419; color:#f1dfbd; border-radius:4px; }
     .csv { color:var(--green); font:700 1rem ui-monospace,monospace; word-break:break-word; }
+    .builder-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:16px 0; }
+    .field { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:.9rem; }
+    .field input,.field select { width:100%; padding:10px; border:1px solid var(--line); border-radius:7px; background:#07101a; color:var(--ink); font:inherit; }
+    .field small { color:#8198ad; }
+    .builder-status { min-height:1.6em; color:var(--green); }
+    .builder-status.error { color:#ff9b9b; }
+    #sketchPreview { width:100%; min-height:390px; max-height:650px; resize:vertical; }
     footer { padding:20px 0 40px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
-    @media(max-width:720px) { .grid { grid-template-columns:1fr; } .wide { grid-column:auto; } .hero { padding-top:42px; } .nav a { margin:0 14px 0 0; } }
+    @media(max-width:720px) { .grid,.builder-grid { grid-template-columns:1fr; } .wide { grid-column:auto; } .hero { padding-top:42px; } .nav a { margin:0 14px 0 0; } }
   </style>
 </head>
 <body>
@@ -50,21 +57,69 @@
       <div class="eyebrow">ESP32 · BMP280 · MPU6050 / BNO055</div>
       <h1>USB rocket telemetry, one clean CSV line at 10 Hz.</h1>
       <p class="lead">Flash the Arduino sketch, let the first second establish pad pressure as 0 m, then connect the ESP32 USB serial port to the JESKO Serial Device panel.</p>
-      <div class="actions"><a class="button" href="firmware/esp32-telemetry/esp32_telemetry.ino" download>Download Arduino sketch</a><a class="button secondary" href="index.html">Open ground station</a></div>
+      <div class="actions"><a class="button" href="#builder">Build my sketch</a><a class="button secondary" href="firmware/esp32-telemetry/esp32_telemetry.ino" download>Download default sketch</a><a class="button secondary" href="index.html">Open ground station</a></div>
     </div>
 
     <div class="grid">
+      <section class="wide" id="builder">
+        <h2>Student setup builder</h2>
+        <p>Apna sensor aur pins choose karo. Builder isi real Arduino sketch ke settings customize karke download karega—dummy/demo firmware nahi.</p>
+        <div class="builder-grid">
+          <label class="field">IMU sensor
+            <select id="imuChoice"><option value="IMU_MPU6050">MPU6050</option><option value="IMU_BNO055">BNO055</option></select>
+            <small>Chosen sensor ki Adafruit library install karni hogi.</small>
+          </label>
+          <label class="field">BNO055 I²C address
+            <select id="bnoAddress"><option value="0x28">0x28 (ADR low)</option><option value="0x29">0x29 (ADR high)</option></select>
+            <small>MPU6050 is value ko use nahi karta.</small>
+          </label>
+          <label class="field">Battery ADC GPIO (ESP32 classic ADC1)
+            <input id="batteryPin" type="number" min="32" max="39" value="34">
+            <small>DevKit default GPIO34; apne board ka ADC1 pin use karo.</small>
+          </label>
+          <label class="field">I²C SDA GPIO
+            <input id="sdaPin" type="number" min="0" max="39" value="21">
+          </label>
+          <label class="field">I²C SCL GPIO
+            <input id="sclPin" type="number" min="0" max="39" value="22">
+          </label>
+          <label class="field">Battery divider R-top (ohms)
+            <input id="rTop" type="number" min="1000" max="1000000" step="1000" value="100000">
+          </label>
+          <label class="field">Battery divider R-bottom (ohms)
+            <input id="rBottom" type="number" min="1000" max="1000000" step="1000" value="100000">
+          </label>
+          <label class="field">Battery empty voltage
+            <input id="emptyV" type="number" min="1" max="5" step="0.01" value="3.30">
+          </label>
+          <label class="field">Battery full voltage
+            <input id="fullV" type="number" min="1" max="5" step="0.01" value="4.20">
+          </label>
+        </div>
+        <div class="actions">
+          <button class="button" id="generateSketch" type="button">Generate my sketch</button>
+          <button class="button secondary" id="copySketch" type="button" disabled>Copy code</button>
+          <button class="button secondary" id="downloadSketch" type="button" disabled>Download configured .ino</button>
+        </div>
+        <p class="builder-status" id="builderStatus" role="status">Choose settings, then generate the sketch.</p>
+        <div id="wireSummary" class="notice">Default wiring: SDA 21 · SCL 22 · battery sense GPIO34.</div>
+        <label class="field" for="sketchPreview">Generated Arduino source (same real firmware, configured for your selections)</label>
+        <textarea id="sketchPreview" readonly spellcheck="false" aria-label="Generated Arduino sketch"></textarea>
+        <p><b>Upload step:</b> download this <code>.ino</code>, open it in Arduino IDE, select your ESP32 board, install the libraries listed below, choose its USB port, then press Upload. Yeh website firmware ko browser se direct flash nahi karti; browser serial telemetry read karta hai after the sketch is uploaded.</p>
+      </section>
+
       <section>
         <h2>Wiring · ESP32 DevKit</h2>
         <table><thead><tr><th>ESP32 pin</th><th>Connect to</th></tr></thead><tbody>
           <tr><td>3V3</td><td>BMP280, MPU6050/BNO055 VCC (3.3 V logic breakout)</td></tr>
           <tr><td>GND</td><td>All sensor GND; battery divider negative / common ground</td></tr>
-          <tr><td>GPIO 21 · SDA</td><td>BMP280 SDA and selected IMU SDA — same I²C bus</td></tr>
-          <tr><td>GPIO 22 · SCL</td><td>BMP280 SCL and selected IMU SCL — same I²C bus</td></tr>
-          <tr><td>GPIO 34 · ADC1</td><td>Midpoint of battery voltage divider (needed for meaningful batt %)</td></tr>
+          <tr><td id="wireSdaPin">GPIO 21 · SDA</td><td>BMP280 SDA and selected IMU SDA — same I²C bus</td></tr>
+          <tr><td id="wireSclPin">GPIO 22 · SCL</td><td>BMP280 SCL and selected IMU SCL — same I²C bus</td></tr>
+          <tr><td id="wireBatteryPin">GPIO 34 · ADC1</td><td>Midpoint of battery voltage divider (needed for meaningful batt %)</td></tr>
           <tr><td>USB</td><td>ESP32 USB port to computer; USB carries serial data and power</td></tr>
         </tbody></table>
-        <p><b>Address straps:</b> BMP280 SDO to GND = <code>0x76</code>, to 3V3 = <code>0x77</code> (sketch tries both). MPU6050 AD0 to GND = <code>0x68</code>. BNO055 is set to <code>0x28</code>; if ADR selects <code>0x29</code>, change its constructor address in the sketch.</p>
+        <p><b>Address straps:</b> BMP280 SDO to GND = <code>0x76</code>, to 3V3 = <code>0x77</code> (sketch tries both). MPU6050 AD0 to GND = <code>0x68</code>. BNO055 address follows the builder setting: <code id="imuAddrText">0x28</code>.</p>
+        <p>Classic ESP32 DevKit note: GPIO6–11 flash ke liye reserved hain; GPIO34–39 input-only hain, isliye I²C ke liye nahi. Boot strap pins 0/2/5/12/15 se bachna behtar hai. Board pinout check karo.</p>
         <p class="notice">Sensor board ko rocket par is tarah lagao ki uska X-axis rocket ke nose ki direction mein ho. BNO055/MPU6050 ki axes aur pitch sign ko flight se pehle hand-test karke verify karo.</p>
       </section>
 
@@ -118,5 +173,118 @@ Battery − ───────────────── GND</pre>
     </div>
   </main>
   <footer><div class="wrap">JESKO Flight Dynamics · Arduino sketch and wiring notes · <a href="README.md">Project README</a></div></footer>
+  <script>
+    (function () {
+      const $ = id => document.getElementById(id);
+      const sourceUrl = 'firmware/esp32-telemetry/esp32_telemetry.ino';
+      let generatedSource = '';
+
+      function setStatus(message, isError) {
+        const el = $('builderStatus');
+        el.textContent = message;
+        el.className = 'builder-status' + (isError ? ' error' : '');
+      }
+
+      function pin(id, min, max) {
+        const value = Number($(id).value);
+        if (!Number.isInteger(value) || value < min || value > max) throw new Error('GPIO value out of range.');
+        return value;
+      }
+
+      function resistance(id) {
+        const value = Number($(id).value);
+        if (!Number.isFinite(value) || value < 1000 || value > 1000000) throw new Error('Resistors 1,000–1,000,000 ohms ke beech set karo.');
+        return value;
+      }
+
+      function replaceDefine(source, name, value) {
+        const line = new RegExp('^#define\\s+' + name + '\\s+[^\\r\\n]*', 'm');
+        if (!line.test(source)) throw new Error('Sketch setting missing: ' + name);
+        return source.replace(line, '#define ' + name + ' ' + value);
+      }
+
+      function refreshWiring() {
+        try {
+          const sda = pin('sdaPin', 0, 33);
+          const scl = pin('sclPin', 0, 33);
+          const batt = pin('batteryPin', 32, 39);
+          if ((sda >= 6 && sda <= 11) || (scl >= 6 && scl <= 11)) throw new Error('GPIO6–11 flash ke liye reserved hain; I²C ke liye doosre pins chuno.');
+          const rTop = resistance('rTop');
+          const rBottom = resistance('rBottom');
+          const emptyV = Number($('emptyV').value);
+          const fullV = Number($('fullV').value);
+          if (sda === scl || batt === sda || batt === scl) throw new Error('SDA, SCL aur battery ADC ke pins alag hone chahiye.');
+          if (!Number.isFinite(emptyV) || !Number.isFinite(fullV) || emptyV < 1 || fullV > 5 || fullV <= emptyV) throw new Error('Battery full voltage, empty voltage se zyada honi chahiye.');
+          if (fullV * rBottom / (rTop + rBottom) > 3.3) throw new Error('Divider ko aise choose karo ki full battery par GPIO ADC voltage 3.3V se kam ho.');
+          const imuType = $('imuChoice').value;
+          const imuAddress = $('bnoAddress').value;
+          $('wireSdaPin').textContent = 'GPIO ' + sda + ' · SDA';
+          $('wireSclPin').textContent = 'GPIO ' + scl + ' · SCL';
+          $('wireBatteryPin').textContent = 'GPIO ' + batt + ' · ADC1';
+          $('imuAddrText').textContent = imuType === 'IMU_MPU6050' ? '0x68 (MPU AD0 low)' : imuAddress;
+          $('wireSummary').textContent = 'Selected: ' + (imuType === 'IMU_MPU6050' ? 'MPU6050 · I²C 0x68' : 'BNO055 · I²C ' + imuAddress) +
+            ' · SDA GPIO' + sda + ' · SCL GPIO' + scl + ' · battery ADC GPIO' + batt +
+            ' · divider ' + rTop + '/' + rBottom + ' ohm.';
+          return { sda, scl, batt, rTop, rBottom, emptyV, fullV, imuType, imuAddress };
+        } catch (error) {
+          $('wireSummary').textContent = error.message;
+          return null;
+        }
+      }
+
+      async function generate() {
+        const settings = refreshWiring();
+        if (!settings) { setStatus('Settings check karo; wiring preview mein error diya hai.', true); return; }
+        setStatus('Real firmware load aur configure ho raha hai…', false);
+        try {
+          const response = await fetch(sourceUrl, { cache: 'no-store' });
+          if (!response.ok) throw new Error('Sketch file load nahi hui (HTTP ' + response.status + '). Website ko http/https se kholo.');
+          let source = await response.text();
+          source = replaceDefine(source, 'IMU_TYPE', settings.imuType);
+          source = replaceDefine(source, 'I2C_SDA_PIN', settings.sda);
+          source = replaceDefine(source, 'I2C_SCL_PIN', settings.scl);
+          source = replaceDefine(source, 'BATTERY_ADC_PIN', settings.batt);
+          source = replaceDefine(source, 'BNO055_I2C_ADDRESS', settings.imuAddress);
+          source = replaceDefine(source, 'BATTERY_R_TOP_OHM', settings.rTop.toFixed(1) + 'f');
+          source = replaceDefine(source, 'BATTERY_R_BOTTOM_OHM', settings.rBottom.toFixed(1) + 'f');
+          source = replaceDefine(source, 'BATTERY_EMPTY_V', settings.emptyV.toFixed(2) + 'f');
+          source = replaceDefine(source, 'BATTERY_FULL_V', settings.fullV.toFixed(2) + 'f');
+          generatedSource = source;
+          $('sketchPreview').value = source;
+          $('copySketch').disabled = false;
+          $('downloadSketch').disabled = false;
+          setStatus('Sketch ready. Download karo, Arduino IDE mein kholo, board/libraries select karke Upload dabao.', false);
+        } catch (error) {
+          setStatus(error.message || 'Sketch generate nahi ho paya.', true);
+        }
+      }
+
+      $('generateSketch').addEventListener('click', generate);
+      ['imuChoice', 'bnoAddress', 'batteryPin', 'sdaPin', 'sclPin', 'rTop', 'rBottom', 'emptyV', 'fullV'].forEach(id => {
+        $(id).addEventListener('change', refreshWiring);
+        $(id).addEventListener('input', refreshWiring);
+      });
+      $('copySketch').addEventListener('click', async function () {
+        if (!generatedSource) return;
+        try {
+          await navigator.clipboard.writeText(generatedSource);
+          setStatus('Configured sketch clipboard mein copy ho gaya.', false);
+        } catch (error) {
+          setStatus('Clipboard permission nahi mili; textarea se code select karke copy karo.', true);
+        }
+      });
+      $('downloadSketch').addEventListener('click', function () {
+        if (!generatedSource) return;
+        const blob = new Blob([generatedSource], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'esp32_telemetry.ino';
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      refreshWiring();
+    })();
+  </script>
 </body>
 </html>

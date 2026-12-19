@@ -23,31 +23,31 @@
 // Apne board ke liye yahan sensor choose karo: IMU_MPU6050 ya IMU_BNO055.
 #define IMU_TYPE IMU_MPU6050
 
+// Student builder in esp32-telemetry.html in values ko customize karta hai.
+// ESP32 DevKit defaults: SDA=21, SCL=22, battery divider ADC=34.
+#define I2C_SDA_PIN 21
+#define I2C_SCL_PIN 22
+#define BMP280_ADDR_LOW 0x76
+#define BMP280_ADDR_HIGH 0x77
+#define BNO055_I2C_ADDRESS 0x28
+#define BATTERY_ADC_PIN 34
+#define BATTERY_R_TOP_OHM 100000.0f
+#define BATTERY_R_BOTTOM_OHM 100000.0f
+#define BATTERY_EMPTY_V 3.30f
+#define BATTERY_FULL_V 4.20f
+
 #if IMU_TYPE == IMU_MPU6050
   #include <Adafruit_MPU6050.h>
   Adafruit_MPU6050 imuSensor;
 #elif IMU_TYPE == IMU_BNO055
   #include <Adafruit_BNO055.h>
-  Adafruit_BNO055 imuSensor(55, 0x28, &Wire);  // BNO055 I2C address aam taur par 0x28
+  Adafruit_BNO055 imuSensor(55, BNO055_I2C_ADDRESS, &Wire);
 #else
   #error "IMU_TYPE ko IMU_MPU6050 ya IMU_BNO055 set karo"
 #endif
 
-// ESP32 DevKit ke common I2C pins; apne board par pins alag hon to badlo.
-static const int I2C_SDA_PIN = 21;
-static const int I2C_SCL_PIN = 22;
-
-// BMP280 aksar 0x76 hota hai; 0x77 bhi supported hai.
-static const uint8_t BMP280_ADDR_LOW  = 0x76;
-static const uint8_t BMP280_ADDR_HIGH = 0x77;
-
-// Battery sense: 1-cell Li-ion/LiPo ke liye 100k/100k divider.
+// Battery sense: 1-cell Li-ion/LiPo ke liye divider zaroor lagao.
 // GPIO34 ADC1 input-only pin hai; ADC pin par 3.3V se zyada kabhi na do.
-static const int BATTERY_ADC_PIN = 34;
-static const float BATTERY_R_TOP_OHM = 100000.0f;
-static const float BATTERY_R_BOTTOM_OHM = 100000.0f;
-static const float BATTERY_EMPTY_V = 3.30f;  // apne pack ke hisaab se set karo
-static const float BATTERY_FULL_V = 4.20f;   // 1S Li-ion/LiPo fully charged
 
 static const uint32_t SAMPLE_PERIOD_MS = 100;  // 10 Hz
 static const uint32_t GROUND_CAL_MS = 1000;    // pehla 1 second = pad baseline
